@@ -1,6 +1,7 @@
 // Sample data for local preview (node src/render.js all --mock)
 const walk = (n, start, drift, vol, seed = 1) => { let s = seed, v = start; return Array.from({ length: n }, () => { s = (s * 9301 + 49297) % 233280; v += (s / 233280 - .5) * vol + drift; return v; }); };
 module.exports = {
+  fng: { now: 6, label: 'ЭКСТРЕМАЛЬНЫЙ СТРАХ', yesterday: 5, week: 5, month: 10, hist: [24,22,18,20,15,12,14,11,10,9,12,15,13,11,9,8,10,7,6,8,9,7,5,6,5,4,6,5,5,6], min30: 4, max30: 24, btc: { price: 44168, chg: -3.6 } },
   market: (() => {
     const syms = [['BTC', 44338, 1.5, 880e9], ['ETH', 1391, 2.5, 168e9], ['XRP', .74, .6, 44e9], ['BNB', 431, 2.8, 62e9], ['SOL', 55.3, 1.0, 29e9], ['TRX', .21, -.4, 19e9], ['DOGE', .11, -2.1, 16e9], ['ADA', .31, 3.4, 11e9], ['HYPE', 63.2, 3.8, 21e9], ['LINK', 9.1, 1.2, 6e9], ['BCH', 310, -1.4, 6.1e9], ['XLM', .17, .2, 5e9], ['AVAX', 13.2, 4.6, 5.4e9], ['SUI', 1.8, -3.9, 6e9], ['LTC', 61, .8, 4.6e9], ['TON', 2.1, -.7, 5.1e9], ['HBAR', .12, 5.9, 4.9e9], ['DOT', 2.9, 1.6, 4.4e9], ['XMR', 210, -.3, 3.9e9], ['UNI', 5.2, 7.8, 3.2e9], ['AAVE', 160, 2.2, 2.4e9], ['NEAR', 1.9, -5.2, 2.3e9], ['PEPE', .000006, 9.1, 2.5e9], ['APT', 3.1, .4, 1.9e9], ['ICP', 4.2, -1.1, 2.2e9], ['ONDO', .61, 2.9, 1.9e9], ['ETC', 12.4, .3, 1.8e9], ['TAO', 240, -6.4, 2.1e9], ['ENA', .29, 4.4, 1.7e9], ['ARB', .21, -2.6, 1.1e9]];
     const heat = syms.map(([sym, price, chg, cap]) => ({ sym, name: sym, price, chg, cap, ch7: chg * 2 }));

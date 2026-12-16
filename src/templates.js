@@ -604,4 +604,68 @@ function marketV2(d) {
 .foot2{display:flex;justify-content:space-between;padding:22px 46px 0;color:var(--muted);font-size:16px;font-weight:600}.foot2 b{color:var(--or)}`);
 }
 
-module.exports = { daily, etf, deriv, weekly, liq, gap, market: marketV2, marketHeat: market };
+// ---------- FEAR & GREED card ----------
+function fngLab(v) { return v < 25 ? 'ЭКСТРЕМАЛЬНЫЙ СТРАХ' : v < 45 ? 'СТРАХ' : v <= 55 ? 'НЕЙТРАЛЬНО' : v < 75 ? 'ЖАДНОСТЬ' : 'ЭКСТРЕМАЛЬНАЯ ЖАДНОСТЬ'; }
+function fngColor(v) { return v < 25 ? '#FF4D4F' : v < 45 ? '#FF8A3D' : v <= 55 ? '#E8C547' : v < 75 ? '#9BD35A' : '#2FE07A'; }
+const FNG_SAYS = [
+  [12, ['Паника на максимуме — рынок боится всего', 'Толпа в ужасе. Именно в такие дни рождаются истории']],
+  [25, ['Страх правит рынком — эмоции зашкаливают', 'Рынок нервничает, держим голову холодной']],
+  [45, ['Осторожность берёт верх', 'Рынок сомневается — ждёт сигнала']],
+  [55, ['Баланс: ни страха, ни эйфории', 'Рынок взвешивает — нейтральная зона']],
+  [75, ['Аппетит к риску возвращается', 'Жадность просыпается — следим за перегревом']],
+  [101, ['Эйфория! Время быть внимательнее', 'Жадность зашкаливает — рынок разогрет']],
+];
+function fngCard(d) {
+  const k = kyivParts();
+  const col = fngColor(d.now);
+  const says = FNG_SAYS.find(([lim]) => d.now < lim)[1][k.day % 2];
+  // gauge: semicircle 0..100, center (300,300) r=240
+  const cx = 300, cy = 300, R = 240;
+  const pt = (v, r) => { const a = Math.PI * (1 - v / 100); return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; };
+  const arc = (a, b, c) => { const [x1, y1] = pt(a, R), [x2, y2] = pt(b, R); return `<path d="M${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2}" stroke="${c}" stroke-width="44" fill="none" stroke-linecap="butt"/>`; };
+  const segs = [[0, 24.5, '#FF4D4F'], [25.5, 44.5, '#FF8A3D'], [45.5, 54.5, '#E8C547'], [55.5, 74.5, '#9BD35A'], [75.5, 100, '#2FE07A']];
+  const [nx, ny] = pt(d.now, R - 70);
+  const [dx, dy] = pt(d.now, R);
+  const ticks = [0, 25, 50, 75, 100].map(v => { const [x, y] = pt(v, R + 40); return `<text x="${x}" y="${y + 6}" text-anchor="middle" style="font-size:20px;font-weight:800;fill:#7C766C">${v}</text>`; }).join('');
+  const gauge = `<svg width="600" height="330" viewBox="0 0 600 330"><defs><filter id="gl" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="10"/></filter></defs>
+${segs.map(([a, b, c]) => arc(a, b, c).replace('stroke-width="44"', 'stroke-width="44" opacity=".22"')).join('')}
+${segs.filter(([a]) => a <= d.now).map(([a, b, c]) => arc(a, Math.min(b, d.now), c)).join('')}
+<circle cx="${dx}" cy="${dy}" r="30" fill="${col}" filter="url(#gl)" opacity=".9"/><circle cx="${dx}" cy="${dy}" r="16" fill="#fff" stroke="${col}" stroke-width="6"/>
+${ticks}</svg>`;
+  const tile = (lbl, v) => `<div class="ft"><span>${lbl}</span><b style="color:${fngColor(v)}">${v}</b><em>${fngLab(v).toLowerCase()}</em></div>`;
+  const mx = Math.max(30, d.max30 * 1.15);
+  const bars = d.hist.map((v, i) => `<i data-v="${v}" style="height:${Math.max(6, v / mx * 100)}%;background:${fngColor(v)};opacity:${i === d.hist.length - 1 ? 1 : .55}"></i>`).join('');
+  const tint = d.now < 45 ? 'rgba(230,40,50,.30)' : d.now <= 55 ? 'rgba(232,197,71,.18)' : 'rgba(40,210,110,.30)';
+  return doc(`<div id="card" class="fg" style="--c:${col}">
+ <div class="fgo" style="background-image:url(${A('owl-hoodie.png')})"></div><div class="fgt" style="background:${tint}"></div><div class="fgf"></div>
+ <div class="fgi">
+  <div class="hdr">${brand}<div class="pill"><b>ИНДЕКС СТРАХА И ЖАДНОСТИ</b><span>${k.day} ${MON[k.mon]} · ${DOW[k.wd]}</span></div></div>
+  <div class="fgm">
+   <div class="gw">${gauge}<div class="gv"><b>${d.now}</b><span>${esc(d.label)}</span></div></div>
+   <div class="fsay">🦉 ${esc(says)}</div>
+  </div>
+  <div class="fts">${tile('Сейчас', d.now)}${tile('Вчера', d.yesterday)}${tile('Неделю назад', d.week)}${tile('Месяц назад', d.month)}</div>
+  <div class="fh"><div class="fhh"><span>30 дней</span><span>мин ${d.min30} · макс ${d.max30}</span></div><div class="fb">${bars}</div></div>
+  <div class="foot2"><span>alternative.me${d.btc ? ` · BTC ${price(d.btc.price)} (${d.btc.chg >= 0 ? '+' : '−'}${grp(Math.abs(d.btc.chg), 1)}%)` : ''}</span><b>@Filin1Radar</b></div>
+ </div>
+</div>`, `
+.fg{width:1280px;height:1024px;position:relative;overflow:hidden;background:#0A0A0D}
+.fgo{position:absolute;right:-60px;top:40px;width:640px;height:620px;background-size:cover;background-position:center 30%;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 40%),linear-gradient(0deg,transparent 0%,#000 30%);-webkit-mask-composite:source-in}
+.fgt{position:absolute;right:-60px;top:40px;width:640px;height:620px;mix-blend-mode:color;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 40%)}
+.fgf{position:absolute;inset:0;background:radial-gradient(700px 500px at 25% 45%,color-mix(in srgb,var(--c) 18%,transparent),transparent 70%)}
+.fgi{position:relative;padding:40px 46px 30px;height:100%;display:flex;flex-direction:column}
+.fgm{display:flex;flex-direction:column;align-items:flex-start;margin-top:26px}
+.gw{position:relative;width:600px;height:330px}.gv{position:absolute;left:0;right:0;top:128px;text-align:center}
+.gv b{display:block;font-size:124px;font-weight:900;line-height:1;color:#fff;text-shadow:0 0 40px var(--c)}
+.gv span{display:inline-block;margin-top:10px;font-size:22px;font-weight:900;letter-spacing:2px;color:var(--c)}
+.fsay{margin-top:34px;white-space:nowrap;font-size:25px;font-weight:700;color:#EDE8DF;background:rgba(20,19,24,.88);border:1.5px solid #3A352E;border-radius:18px 18px 18px 4px;padding:14px 22px;max-width:680px}
+.fts{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:auto}
+.ft{background:linear-gradient(180deg,#19171D,#121115);border:1.5px solid #2A2620;border-radius:20px;padding:16px 20px}
+.ft span{display:block;font-size:15px;letter-spacing:1.5px;color:var(--muted);font-weight:800;text-transform:uppercase}.ft b{display:block;font-size:52px;font-weight:900;line-height:1.1;margin-top:4px}.ft em{font-style:normal;font-size:16px;font-weight:800;color:var(--muted)}
+.fh{margin-top:16px;background:linear-gradient(180deg,#19171D,#121115);border:1.5px solid #2A2620;border-radius:20px;padding:14px 20px}
+.fhh{display:flex;justify-content:space-between;font-size:15px;letter-spacing:1.5px;color:var(--muted);font-weight:800;text-transform:uppercase}
+.fb{display:flex;align-items:flex-end;gap:5px;height:100px;margin-top:26px}.fb i{flex:1;border-radius:5px 5px 2px 2px;position:relative}.fb i::after{content:attr(data-v);position:absolute;top:-20px;left:0;right:0;text-align:center;font-size:12px;font-weight:800;color:#8C867C;font-style:normal}
+.foot2{display:flex;justify-content:space-between;padding:18px 0 0;color:var(--muted);font-size:16px;font-weight:600}.foot2 b{color:var(--or)}`);
+}
+
+module.exports = { daily, etf, deriv, weekly, liq, gap, market: marketV2, marketHeat: market, fng: fngCard };

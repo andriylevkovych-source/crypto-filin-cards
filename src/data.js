@@ -360,8 +360,20 @@ async function market() {
   };
 }
 
+// ---------- FEAR & GREED card ----------
+async function fng() {
+  const [f, btcP] = await Promise.all([
+    getJSON('https://api.alternative.me/fng/?limit=31'),
+    getJSON(`${CG}/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true`).catch(() => null),
+  ]);
+  const v = f.data.map(d => +d.value);
+  return { now: v[0], label: fngLabel(v[0]), yesterday: v[1], week: v[7], month: v[30], hist: v.slice(0, 30).reverse(),
+    min30: Math.min(...v.slice(0, 30)), max30: Math.max(...v.slice(0, 30)),
+    btc: btcP ? { price: btcP.bitcoin.usd, chg: btcP.bitcoin.usd_24h_change } : null };
+}
+
 function thin(a, n) { if (a.length <= n) return a; const s = (a.length - 1) / (n - 1); return Array.from({ length: n }, (_, i) => a[Math.round(i * s)]); }
 function fngLabel(v) { return v < 25 ? 'ЭКСТРЕМАЛЬНЫЙ СТРАХ' : v < 45 ? 'СТРАХ' : v <= 55 ? 'НЕЙТРАЛЬНО' : v <= 75 ? 'ЖАДНОСТЬ' : 'ЭКСТРЕМАЛЬНАЯ ЖАДНОСТЬ'; }
 function kyivDate(d) { return d.toLocaleDateString('en-CA', { timeZone: 'Europe/Kyiv' }); }
 
-module.exports = { sentenceCase, daily, etf, deriv, weekly, liq, gap, market, fngLabel };
+module.exports = { sentenceCase, daily, etf, deriv, weekly, liq, gap, market, fng, fngLabel };
