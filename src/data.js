@@ -352,11 +352,11 @@ async function market() {
     basketChg: (capNow / capPrev - 1) * 100, median: chgs[Math.floor(chgs.length / 2)],
     cap: g.total_market_cap.usd, capChg: (capNow / capPrev - 1) * 100, vol: g.total_volume.usd,
     dom: g.market_cap_percentage.btc, domEth: g.market_cap_percentage.eth,
-    btc: { price: btc.current_price, chg: btc.price_change_percentage_24h, ch1: btc.price_change_percentage_1h_in_currency, ch7: btc.price_change_percentage_7d_in_currency, spark: thin(btc.sparkline_in_7d.price, 84), hi: btc.high_24h, lo: btc.low_24h },
-    heat: coins.slice(0, 30).map(pick),
+    btc: { price: btc.current_price, chg: btc.price_change_percentage_24h, ch1: btc.price_change_percentage_1h_in_currency, ch7: btc.price_change_percentage_7d_in_currency, hi: btc.high_24h, lo: btc.low_24h, spark: thin(btc.sparkline_in_7d.price, 84) },
     up, down: t100.length - up, n: t100.length,
-    gainers: sorted.slice(0, 3).map(pick), losers: sorted.slice(-3).reverse().map(pick),
-    alt, fng: { now: f[0], label: fngLabel(f[0]), yesterday: f[1], week: f[7] }, sectors, liq24, events,
+    gainers: sorted.slice(0, 3).map(c => ({ ...pick(c), spark: undefined })), losers: sorted.slice(-3).reverse().map(c => ({ ...pick(c), spark: undefined })),
+    alt, fng: { now: f[0], label: fngLabel(f[0]), yesterday: f[1], week: f[7] }, events, sectors, liq24,
+    heat: coins.slice(0, 30).map(pick), // keep last: the caption AI reads only the first 6000 chars
   };
 }
 
