@@ -338,7 +338,9 @@ async function market() {
   const b30 = btc.price_change_percentage_30d_in_currency ?? 0;
   const alt = Math.round(alts.filter(c => (c.price_change_percentage_30d_in_currency ?? -999) > b30).length / alts.length * 100);
   const sorted = [...t100].sort((a, b) => b.price_change_percentage_24h - a.price_change_percentage_24h);
-  const pick = c => ({ sym: c.symbol.toUpperCase(), name: c.name, price: c.current_price, chg: c.price_change_percentage_24h, ch7: c.price_change_percentage_7d_in_currency, cap: c.market_cap });
+  const pick = c => ({ sym: c.symbol.toUpperCase(), name: c.name, price: c.current_price, chg: c.price_change_percentage_24h, ch7: c.price_change_percentage_7d_in_currency, cap: c.market_cap, spark: thin((c.sparkline_in_7d?.price || []).slice(-24), 24) });
+  let events = [];
+  try { const cal = await getJSON('https://nfs.faireconomy.media/ff_calendar_thisweek.json'); events = todaysEvents(cal, 0); } catch (e) { console.error('market events failed:', e.message); }
   const bigCats = (cats || []).filter(c => c.market_cap > 3e9 && c.market_cap_change_24h != null && !/stablecoin|wrapped|exchange-based|bridged|ecosystem|portfolio|tokenized|fan token|alleged|binance-hodler|yzi|liquid staking|restaking|smart contract platform|layer 1 \(l1\)|proof of|made in|world liberty|gmci|index|coinbase 50|pump/i.test(c.name));
   const sectors = bigCats.sort((a, b) => b.market_cap - a.market_cap).slice(0, 14).map(c => ({ name: c.name, chg: c.market_cap_change_24h }))
     .sort((a, b) => b.chg - a.chg);
@@ -354,7 +356,7 @@ async function market() {
     heat: coins.slice(0, 30).map(pick),
     up, down: t100.length - up, n: t100.length,
     gainers: sorted.slice(0, 3).map(pick), losers: sorted.slice(-3).reverse().map(pick),
-    alt, fng: { now: f[0], label: fngLabel(f[0]), yesterday: f[1], week: f[7] }, sectors, liq24,
+    alt, fng: { now: f[0], label: fngLabel(f[0]), yesterday: f[1], week: f[7] }, sectors, liq24, events,
   };
 }
 

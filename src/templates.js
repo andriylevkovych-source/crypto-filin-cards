@@ -476,15 +476,34 @@ function market(d) {
 .lh{display:flex;align-items:flex-end;gap:3px;height:62px;margin-top:12px}.lh i{flex:1;background:linear-gradient(180deg,var(--or2),var(--or));border-radius:3px 3px 0 0;opacity:.85}`);
 }
 
+
+function heatmap2(coins, W, H) {
+  const items = coins.map(c => ({ ...c, v: Math.pow(c.cap, .5) })).sort((a, b) => b.v - a.v);
+  const tiles = squarify(items, 0, 0, W, H);
+  return `<div class="hm2" style="width:${W}px;height:${H}px">${tiles.map((t, i) => {
+    const up = t.chg >= 0, k = Math.min(1, Math.abs(t.chg) / 6);
+    const base = up ? [18, 120 + 90 * k, 70 + 20 * k] : [140 + 95 * k, 34, 44];
+    const c1 = `rgb(${base.map(v => Math.round(Math.min(255, v * 1.18))).join(',')})`, c2 = `rgb(${base.map(v => Math.round(v * .55)).join(',')})`;
+    const gap = 5, w = t.w - gap, h = t.h - gap, s = Math.min(w, h);
+    const fs = Math.max(14, Math.min(54, s * .27)), big = w > 170 && h > 120;
+    const sg = (up ? '+' : '−') + grp(Math.abs(t.chg), Math.abs(t.chg) < 10 ? 1 : 0) + '%';
+    const sp = big && t.spark?.length > 2 ? (() => { const v = t.spark, mn = Math.min(...v), mx = Math.max(...v), r = mx - mn || 1;
+      const d = v.map((y, j) => `${(j / (v.length - 1) * w).toFixed(1)},${(h - 8 - (y - mn) / r * h * .38).toFixed(1)}`).join(' ');
+      return `<svg class="hsp" width="${w}" height="${h}"><polyline points="${d}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-linejoin="round"/></svg>`; })() : '';
+    return `<div class="t2" style="left:${t.x}px;top:${t.y}px;width:${w}px;height:${h}px;background:linear-gradient(160deg,${c1},${c2});box-shadow:0 0 ${10 + 26 * k}px rgba(${up ? '47,224,122' : '255,77,79'},${.15 + .35 * k}),inset 0 1px 0 rgba(255,255,255,.25)">${sp}
+<b style="font-size:${fs}px">${esc(t.sym)}</b>${s > 50 ? `<span style="font-size:${Math.max(13, fs * .52)}px">${sg}</span>` : ''}${big ? `<small>${price(t.price)}</small>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+
 // ---------- MARKET TODAY v2 (owl hero, mood-driven) ----------
 function ring(val, color, label, sub, id) {
   const R = 62, C = 2 * Math.PI * R, v = Math.max(0, Math.min(100, val));
-  return `<div class="rg2"><svg width="160" height="160" viewBox="0 0 160 160"><defs><filter id="f${id}"><feGaussianBlur stdDeviation="4"/></filter></defs>
+  return `<div class="rg2"><svg width="118" height="118" viewBox="0 0 160 160"><defs><filter id="f${id}"><feGaussianBlur stdDeviation="4"/></filter></defs>
 <circle cx="80" cy="80" r="${R}" stroke="#26232B" stroke-width="14" fill="none"/>
 <circle cx="80" cy="80" r="${R}" stroke="${color}" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${C * v / 100} ${C}" transform="rotate(-90 80 80)" filter="url(#f${id})" opacity=".7"/>
 <circle cx="80" cy="80" r="${R}" stroke="${color}" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${C * v / 100} ${C}" transform="rotate(-90 80 80)"/>
 <text x="80" y="92" text-anchor="middle" style="font-size:40px;font-weight:900;fill:#fff">${Math.round(val)}</text></svg>
-<div class="rl">${label}</div><div class="rs" style="color:${color}">${sub}</div></div>`;
+<div><div class="rl">${label}</div><div class="rs" style="color:${color}">${sub}</div></div></div>`;
 }
 const MOOD = {
   up: { c: '#2FE07A', rgb: '47,224,122', tint: 'rgba(30,200,110,.35)' },
@@ -538,6 +557,7 @@ function marketV2(d) {
   <div class="kp2"><span>Доминация BTC</span><b>${grp(d.dom, 1)}%</b><em style="color:var(--muted)">ETH ${grp(d.domEth, 1)}%</em></div>
   <div class="kp2"><span>Ликвидации 24 ч</span><b>${L ? mln(L.total).replace(' млн', 'M') : '—'}</b><em class="${ls >= 60 ? 'dn' : ls <= 40 ? 'up' : ''}" style="${ls > 40 && ls < 60 ? 'color:var(--muted)' : ''}">${L ? (ls >= 60 ? 'лонги ' + Math.round(ls) + '%' : ls <= 40 ? 'шорты ' + Math.round(100 - ls) + '%' : 'поровну') : ''}</em></div>
  </div>
+ <div class="hw2"><div class="hh2"><h3>🔥 Тепловая карта рынка</h3><span>топ-20 · изменение за 24 ч · линия — цена за сутки</span></div>${heatmap2(d.heat.slice(0, 20), 1160, 430)}</div>
  <div class="mid2">
   <div class="pn"><h3>🚀 Ракеты дня</h3>${d.gainers.map(c => mover(c, true)).join('')}</div>
   <div class="pn"><h3>🩸 Аутсайдеры</h3>${d.losers.map(c => mover(c, false)).join('')}</div>
@@ -547,10 +567,11 @@ function marketV2(d) {
   ${ring(d.alt, acol, 'Сезон альтов', d.alt >= 75 ? 'АЛЬТСЕЗОН' : d.alt <= 25 ? 'СЕЗОН BITCOIN' : 'НЕЙТРАЛЬНО', 'b')}
   ${ring(d.up / d.n * 100, bcol, 'Монет в плюсе', `${d.up} из ${d.n}`, 'c')}
  </div>
+ ${(d.events || []).length ? `<div class="ev2"><h3>📅 Сегодня на радаре</h3>${d.events.slice(0, 4).map(e => `<div class="er"><i>${e.time}</i><span>${esc(e.title)}</span>${e.high ? '<em>ВАЖНО</em>' : ''}</div>`).join('')}</div>` : ''}
  <div class="foot2"><span>CoinGecko · alternative.me${L ? ' · Coinalyze' : ''}</span><b>@Filin1Radar</b></div>
 </div>`, `
 .m2{width:1280px;background:radial-gradient(900px 600px at 50% 120%,rgba(var(--rgb),.22),transparent 60%),#0A0A0D;padding-bottom:34px;position:relative;overflow:hidden}
-.hero2{position:relative;height:640px;overflow:hidden}
+.hero2{position:relative;height:610px;overflow:hidden}
 .owl{position:absolute;right:-40px;top:0;width:760px;height:640px;background-size:cover;background-position:center 30%}
 .tint{position:absolute;inset:0;mix-blend-mode:color}
 .fade{position:absolute;inset:0;background:linear-gradient(90deg,#0A0A0D 0%,#0A0A0D 38%,rgba(10,10,13,.75) 52%,rgba(10,10,13,0) 72%),linear-gradient(0deg,#0A0A0D 0%,rgba(10,10,13,0) 30%)}
@@ -566,12 +587,20 @@ function marketV2(d) {
 .kp2 span{display:block;font-size:15px;letter-spacing:1.5px;color:var(--muted);font-weight:700;text-transform:uppercase}.kp2 b{display:block;font-size:40px;font-weight:900;margin:6px 0 2px}.kp2 em{font-style:normal;font-weight:800;font-size:19px}
 .mid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 46px;margin-top:16px}
 .pn{background:linear-gradient(180deg,#19171D,#121115);border:1.5px solid #2A2620;border-radius:20px;padding:16px 20px}.pn h3{font-size:24px;font-weight:900;margin-bottom:8px}
-.mv2{display:grid;grid-template-columns:1fr auto 130px;align-items:center;gap:14px;height:62px;border-top:1px solid #2A2620}
+.mv2{display:grid;grid-template-columns:1fr auto 130px;align-items:center;gap:14px;height:54px;border-top:1px solid #2A2620}
 .mv2 b{font-size:30px;font-weight:900}.mv2 span{font-size:20px;color:var(--muted);font-weight:700;text-align:right}
 .mv2 em{font-style:normal;font-size:28px;font-weight:900;padding:4px 14px;border-radius:12px}.mv2.u em{color:#2FE07A;background:rgba(47,224,122,.13)}.mv2.d em{color:#FF4D4F;background:rgba(255,77,79,.13)}
 .rings{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:0 46px;margin-top:16px}
-.rg2{background:linear-gradient(180deg,#19171D,#121115);border:1.5px solid #2A2620;border-radius:20px;padding:14px 10px 16px;text-align:center}.rg2 svg{display:block;margin:0 auto}
-.rl{font-size:17px;letter-spacing:1.2px;color:var(--muted);font-weight:800;text-transform:uppercase;margin-top:4px}.rs{font-size:20px;font-weight:900;margin-top:4px;letter-spacing:.5px}
+.rg2{background:linear-gradient(180deg,#19171D,#121115);border:1.5px solid #2A2620;border-radius:20px;padding:12px 16px;display:flex;align-items:center;gap:14px}.rg2 svg{display:block;flex:none}
+.rl{font-size:15px;letter-spacing:1.2px;color:var(--muted);font-weight:800;text-transform:uppercase;line-height:1.25}.rs{font-size:20px;font-weight:900;margin-top:4px;letter-spacing:.5px}
+.hw2{margin:16px 46px 0;background:linear-gradient(180deg,#19171D,#121115);border:1.5px solid #2A2620;border-radius:20px;padding:16px 16px 11px}
+.hh2{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 12px}.hh2 h3{font-size:24px;font-weight:900}.hh2 span{font-size:15px;color:var(--muted);font-weight:700}
+.hm2{position:relative}.t2{position:absolute;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.05}
+.t2 .hsp{position:absolute;left:0;top:0}.t2 b{position:relative;font-weight:900;color:#fff;letter-spacing:-.5px;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+.t2 span{position:relative;font-weight:900;color:#fff;margin-top:4px;background:rgba(0,0,0,.22);padding:2px 10px;border-radius:9px}.t2 small{position:relative;font-size:17px;font-weight:800;color:rgba(255,255,255,.85);margin-top:6px}
+.ev2{margin:16px 46px 0;background:linear-gradient(180deg,#19171D,#121115);border:1.5px solid #2A2620;border-radius:20px;padding:16px 22px}.ev2 h3{font-size:24px;font-weight:900;margin-bottom:6px}
+.er{display:grid;grid-template-columns:90px 1fr auto;gap:16px;align-items:center;padding:10px 0;border-top:1px solid #2A2620;font-size:21px;font-weight:700}
+.er i{font-style:normal;background:rgba(var(--rgb),.15);color:var(--c);border-radius:10px;text-align:center;padding:6px 0;font-weight:900;font-size:18px}.er em{font-style:normal;color:#FF4D4F;font-weight:900;font-size:14px;letter-spacing:1px}
 .foot2{display:flex;justify-content:space-between;padding:22px 46px 0;color:var(--muted);font-size:16px;font-weight:600}.foot2 b{color:var(--or)}`);
 }
 
