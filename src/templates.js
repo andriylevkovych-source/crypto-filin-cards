@@ -4,7 +4,7 @@ const A = p => 'file://' + path.join(__dirname, '..', 'assets', p);
 // ---------- formatting ----------
 const nb = ' ';
 const grp = (n, d = 0) => n.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/ | /g, ' ');
-function price(v) { if (v > 0 && v < 0.01) { const d = Math.min(10, 1 - Math.floor(Math.log10(v)) + 1); return '$' + v.toFixed(d).replace('.', ','); } return '$' + (v >= 100 ? grp(Math.round(v)) : v >= 10 ? grp(v, 1) : v >= 1 ? grp(v, 2) : grp(v, 3)); }
+function price(v) { if (v > 0 && v < 0.01) { const d = Math.min(10, 1 - Math.floor(Math.log10(v)) + 1); return '$' + v.toFixed(d).replace('.', ','); } return '$' + (v >= 100 ? grp(Math.round(v)) : v >= 10 ? grp(v, 1) : grp(v, 2)); }
 function big(v) { return v >= 1e12 ? `$${grp(v / 1e12, 2)} трлн` : v >= 1e9 ? `$${grp(v / 1e9, 1)} млрд` : `$${grp(v / 1e6, 0)} млн`; }
 function pct(v, d = 1) { return grp(Math.abs(v), d) + '%'; }
 function chg(v, suffix = '%', d = 1) { if (suffix === '%' && Math.abs(v) < 0.1 && v !== 0) d = 2; const up = v >= 0; return `<span class="chg ${up ? 'up' : 'dn'}">${up ? '▲' : '▼'} ${grp(Math.abs(v), d)}${suffix}</span>`; }
