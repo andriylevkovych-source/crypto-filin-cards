@@ -4,7 +4,7 @@ const A = p => 'file://' + path.join(__dirname, '..', 'assets', p);
 // ---------- formatting ----------
 const nb = ' ';
 const grp = (n, d = 0) => n.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/ | /g, ' ');
-function price(v) { return '$' + (v >= 100 ? grp(Math.round(v)) : v >= 10 ? grp(v, 1) : grp(v, 2)); }
+function price(v) { if (v > 0 && v < 0.01) { const d = Math.min(10, 1 - Math.floor(Math.log10(v)) + 1); return '$' + v.toFixed(d).replace('.', ','); } return '$' + (v >= 100 ? grp(Math.round(v)) : v >= 10 ? grp(v, 1) : v >= 1 ? grp(v, 2) : grp(v, 3)); }
 function big(v) { return v >= 1e12 ? `$${grp(v / 1e12, 2)} трлн` : v >= 1e9 ? `$${grp(v / 1e9, 1)} млрд` : `$${grp(v / 1e6, 0)} млн`; }
 function pct(v, d = 1) { return grp(Math.abs(v), d) + '%'; }
 function chg(v, suffix = '%', d = 1) { if (suffix === '%' && Math.abs(v) < 0.1 && v !== 0) d = 2; const up = v >= 0; return `<span class="chg ${up ? 'up' : 'dn'}">${up ? '▲' : '▼'} ${grp(Math.abs(v), d)}${suffix}</span>`; }
@@ -486,7 +486,7 @@ function heatmap2(coins, W, H) {
     const c1 = `rgb(${base.map(v => Math.round(Math.min(255, v * 1.18))).join(',')})`, c2 = `rgb(${base.map(v => Math.round(v * .55)).join(',')})`;
     const gap = 5, w = t.w - gap, h = t.h - gap, s = Math.min(w, h);
     const fs = Math.max(14, Math.min(54, s * .27)), big = w > 170 && h > 120;
-    const sg = (up ? '+' : '−') + grp(Math.abs(t.chg), Math.abs(t.chg) < 10 ? 1 : 0) + '%';
+    const sg = Math.abs(t.chg) < .05 ? '0,0%' : (up ? '+' : '−') + grp(Math.abs(t.chg), Math.abs(t.chg) < 10 ? 1 : 0) + '%';
     const sp = big && t.spark?.length > 2 ? (() => { const v = t.spark, mn = Math.min(...v), mx = Math.max(...v), r = mx - mn || 1;
       const d = v.map((y, j) => `${(j / (v.length - 1) * w).toFixed(1)},${(h - 8 - (y - mn) / r * h * .38).toFixed(1)}`).join(' ');
       return `<svg class="hsp" width="${w}" height="${h}"><polyline points="${d}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-linejoin="round"/></svg>`; })() : '';
