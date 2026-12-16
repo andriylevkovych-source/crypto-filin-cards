@@ -316,8 +316,45 @@ async function gap() {
   return { es, nq };
 }
 
+// ---------- MARKET TODAY (heatmap card) ----------
+const STABLE = /^(usdt|usdc|dai|fdusd|usde|usds|tusd|pyusd|usdd|usd1|bsc-usd|busd|usdtb|usdf|rlusd|gho|frax|eurc|susde|xaut|paxg|wbtc|weth|steth|wsteth|weeth|cbbtc|wbeth|reth|lbtc|jitosol|bnsol|figr_heloc)$/i;
+async function market() {
+  const [glob, top, fng, cats] = await Promise.all([
+    getJSON(`${CG}/global`),
+    getJSON(`${CG}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=150&page=1&sparkline=true&price_change_percentage=1h,24h,7d,30d`),
+    getJSON('https://api.alternative.me/fng/?limit=8'),
+    getJSON(`${CG}/coins/categories`).catch(() => []),
+  ]);
+  let liq24 = null;
+  try { const L = await liq(); liq24 = { total: L.total, long: L.long, short: L.short, source: L.source, hours: L.hours.map(h => h.long + h.short) }; } catch (e) { console.error('market liq failed:', e.message); }
+  const g = glob.data;
+  const coins = top.filter(c => !STABLE.test(c.symbol) && !/usd|wrapped|staked|bridged/i.test(c.name) && c.price_change_percentage_24h != null);
+  const btc = coins.find(c => c.id === 'bitcoin');
+  const t100 = coins.slice(0, 100);
+  const up = t100.filter(c => c.price_change_percentage_24h >= 0).length;
+  // altseason-style index: share of top-50 alts beating BTC over 30d
+  const alts = coins.filter(c => c.id !== 'bitcoin').slice(0, 50);
+  const b30 = btc.price_change_percentage_30d_in_currency ?? 0;
+  const alt = Math.round(alts.filter(c => (c.price_change_percentage_30d_in_currency ?? -999) > b30).length / alts.length * 100);
+  const sorted = [...t100].sort((a, b) => b.price_change_percentage_24h - a.price_change_percentage_24h);
+  const pick = c => ({ sym: c.symbol.toUpperCase(), name: c.name, price: c.current_price, chg: c.price_change_percentage_24h, ch7: c.price_change_percentage_7d_in_currency, cap: c.market_cap });
+  const bigCats = (cats || []).filter(c => c.market_cap > 3e9 && c.market_cap_change_24h != null && !/stablecoin|wrapped|exchange-based|bridged|ecosystem|portfolio|tokenized|fan token|alleged|binance-hodler|yzi|liquid staking|restaking|smart contract platform|layer 1 \(l1\)|proof of|made in|world liberty|gmci|index|coinbase 50|pump/i.test(c.name));
+  const sectors = bigCats.sort((a, b) => b.market_cap - a.market_cap).slice(0, 14).map(c => ({ name: c.name, chg: c.market_cap_change_24h }))
+    .sort((a, b) => b.chg - a.chg);
+  const f = fng.data.map(d => +d.value);
+  return {
+    cap: g.total_market_cap.usd, capChg: g.market_cap_change_percentage_24h_usd, vol: g.total_volume.usd,
+    dom: g.market_cap_percentage.btc, domEth: g.market_cap_percentage.eth,
+    btc: { price: btc.current_price, chg: btc.price_change_percentage_24h, ch1: btc.price_change_percentage_1h_in_currency, ch7: btc.price_change_percentage_7d_in_currency, spark: thin(btc.sparkline_in_7d.price, 84), hi: btc.high_24h, lo: btc.low_24h },
+    heat: coins.slice(0, 30).map(pick),
+    up, down: t100.length - up, n: t100.length,
+    gainers: sorted.slice(0, 3).map(pick), losers: sorted.slice(-3).reverse().map(pick),
+    alt, fng: { now: f[0], label: fngLabel(f[0]), yesterday: f[1], week: f[7] }, sectors, liq24,
+  };
+}
+
 function thin(a, n) { if (a.length <= n) return a; const s = (a.length - 1) / (n - 1); return Array.from({ length: n }, (_, i) => a[Math.round(i * s)]); }
 function fngLabel(v) { return v < 25 ? 'ЭКСТРЕМАЛЬНЫЙ СТРАХ' : v < 45 ? 'СТРАХ' : v <= 55 ? 'НЕЙТРАЛЬНО' : v <= 75 ? 'ЖАДНОСТЬ' : 'ЭКСТРЕМАЛЬНАЯ ЖАДНОСТЬ'; }
 function kyivDate(d) { return d.toLocaleDateString('en-CA', { timeZone: 'Europe/Kyiv' }); }
 
-module.exports = { sentenceCase, daily, etf, deriv, weekly, liq, gap, fngLabel };
+module.exports = { sentenceCase, daily, etf, deriv, weekly, liq, gap, market, fngLabel };

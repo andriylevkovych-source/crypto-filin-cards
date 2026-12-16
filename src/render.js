@@ -14,7 +14,7 @@ const which = args[0] === 'all' || !args[0] ? ['daily', 'etf', 'deriv', 'weekly'
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const page = await browser.newPage({ viewport: { width: 1300, height: 1600 }, deviceScaleFactor: 1 });
   let failed = 0;
   for (const kind of which) {

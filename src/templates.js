@@ -355,4 +355,119 @@ function gap(d) {
 </div>`);
 }
 
-module.exports = { daily, etf, deriv, weekly, liq, gap };
+
+// ---------- MARKET TODAY (heatmap) ----------
+function squarify(items, x, y, w, h) {
+  // items: [{v,...}] sorted desc; returns [{...item, x,y,w,h}]
+  const out = [], total = items.reduce((a, b) => a + b.v, 0);
+  let rest = items.map(i => ({ ...i, a: i.v / total * w * h }));
+  while (rest.length) {
+    const side = Math.min(w, h); let row = [rest[0]], best = worst(row, side), i = 1;
+    while (i < rest.length) { const r2 = [...row, rest[i]], w2 = worst(r2, side); if (w2 > best) break; row = r2; best = w2; i++; }
+    const sum = row.reduce((a, b) => a + b.a, 0);
+    if (w >= h) { const cw = sum / h; let cy = y; row.forEach(r => { const rh = r.a / cw; out.push({ ...r, x, y: cy, w: cw, h: rh }); cy += rh; }); x += cw; w -= cw; }
+    else { const rh = sum / w; let cx = x; row.forEach(r => { const cw = r.a / rh; out.push({ ...r, x: cx, y, w: cw, h: rh }); cx += cw; }); y += rh; h -= rh; }
+    rest = rest.slice(row.length);
+  }
+  return out;
+  function worst(row, side) { const s = row.reduce((a, b) => a + b.a, 0), mx = Math.max(...row.map(r => r.a)), mn = Math.min(...row.map(r => r.a)); return Math.max(side * side * mx / (s * s), s * s / (side * side * mn)); }
+}
+function heatColor(v) {
+  const t = Math.max(-1, Math.min(1, v / 7));
+  const mix = (a, b, k) => a.map((c, i) => Math.round(c + (b[i] - c) * k));
+  const mid = [46, 43, 40], g = [22, 163, 84], r = [214, 48, 49];
+  const c = t >= 0 ? mix(mid, g, Math.pow(t, .7)) : mix(mid, r, Math.pow(-t, .7));
+  return `rgb(${c.join(',')})`;
+}
+function heatmap(coins, W, H) {
+  const items = coins.map(c => ({ ...c, v: Math.pow(c.cap, .55) })).sort((a, b) => b.v - a.v);
+  const tiles = squarify(items, 0, 0, W, H);
+  return `<div class="hm" style="width:${W}px;height:${H}px">${tiles.map(t => {
+    const s = Math.min(t.w, t.h), fs = Math.max(13, Math.min(46, s * .26)), big = t.w > 150 && t.h > 110;
+    const sg = (t.chg >= 0 ? '+' : '−') + grp(Math.abs(t.chg), Math.abs(t.chg) < 10 ? 1 : 0) + '%';
+    return `<div class="tl" style="left:${t.x + 2}px;top:${t.y + 2}px;width:${t.w - 4}px;height:${t.h - 4}px;background:${heatColor(t.chg)}">
+<b style="font-size:${fs}px">${esc(t.sym)}</b>${s > 46 ? `<span style="font-size:${Math.max(12, fs * .56)}px">${sg}</span>` : ''}${big ? `<small>${price(t.price)}</small>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+function meter(val, stops, label, sub) {
+  return `<div class="mt"><div class="mh"><span class="lbl">${label}</span><b>${val}</b></div><div class="mbar" style="background:linear-gradient(90deg,${stops})"><i style="left:${Math.max(1, Math.min(99, val))}%"></i></div><div class="ms">${sub}</div></div>`;
+}
+function verdict(d) {
+  const c = d.capChg, br = d.up / d.n;
+  if (c >= 3) return ['РЫНОК РАСТЁТ', 'up'];
+  if (c >= 1) return [br > .7 ? 'ШИРОКИЙ РОСТ' : 'УВЕРЕННЫЙ ПЛЮС', 'up'];
+  if (c >= 0) return ['ОСТОРОЖНЫЙ ПЛЮС', 'up'];
+  if (c > -1) return ['ЛЁГКИЙ МИНУС', 'dn'];
+  if (c > -3) return [br < .3 ? 'ШИРОКОЕ СНИЖЕНИЕ' : 'РЫНОК ПОД ДАВЛЕНИЕМ', 'dn'];
+  return ['РАСПРОДАЖА', 'dn'];
+}
+function market(d) {
+  const k = kyivParts();
+  const hh = new Date().toLocaleTimeString('ru-RU', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit' });
+  const [vt, vc] = verdict(d);
+  const glow = d.capChg >= 1 ? '47,210,122' : d.capChg <= -1 ? '255,77,79' : '247,166,0';
+  const sg = (v, dd = 1) => (v >= 0 ? '+' : '−') + grp(Math.abs(v), dd) + '%';
+  const lead = d.gainers[0], lag = d.losers[0];
+  const sub = `Растут ${d.up} из ${d.n} монет топ-100 · лидер ${lead.sym} ${sg(lead.chg)} · аутсайдер ${lag.sym} ${sg(lag.chg)}`;
+  // rotating spotlight: changes every run (2 slots a day)
+  const turn = (Math.floor(Date.now() / 864e5) * 2 + (k.hour >= 15 ? 1 : 0)) % 3;
+  const mv = (arr, cls) => arr.map(c => `<div class="mr"><b>${esc(c.sym)}</b><span>${price(c.price)}</span><em class="${cls}">${sg(c.chg)}</em></div>`).join('');
+  const movers = `<div class="lbl">Лидеры и аутсайдеры · топ-100 · 24 ч</div><div class="mv"><div>${mv(d.gainers, 'up')}</div><div>${mv(d.losers, 'dn')}</div></div>`;
+  const smx = Math.max(1, ...d.sectors.map(s => Math.abs(s.chg)));
+  const sectors = d.sectors.length >= 4 ? `<div class="lbl">Сектора рынка · изменение капитализации за 24 ч</div><div class="sc">${[...d.sectors.slice(0, 4), ...d.sectors.slice(-4)].filter((s, i, a) => a.indexOf(s) === i).map(s => `<div class="sr"><span>${esc(s.name.replace(/\s*\(.*?\)/g, '').slice(0, 26))}</span><div class="st"><i class="${s.chg >= 0 ? 'p' : 'n'}" style="width:${Math.max(3, Math.abs(s.chg) / smx * 100)}%"></i></div><em class="${s.chg >= 0 ? 'up' : 'dn'}">${sg(s.chg)}</em></div>`).join('')}</div>` : movers;
+  const L = d.liq24;
+  const liqHtml = L ? (() => { const ls = L.long / L.total * 100, mx = Math.max(...L.hours) || 1;
+    return `<div class="lbl">Ликвидации за 24 ч</div><div class="lq2"><b>${mln(L.total)}</b><span>${ls >= 60 ? 'выносило лонги' : ls <= 40 ? 'выносило шорты' : 'в обе стороны'}</span></div>
+<div class="ls"><i style="width:${ls}%"></i></div><div class="ln"><span class="dn">Лонги ${mln(L.long)}</span><span class="up">Шорты ${mln(L.short)}</span></div>
+<div class="lh">${L.hours.map(v => `<i style="height:${Math.max(4, v / mx * 100)}%"></i>`).join('')}</div>`; })() : movers;
+  const spot = [sectors, movers, liqHtml][turn];
+  const spot2 = turn === 2 ? sectors : liqHtml;
+  const fngStops = '#FF4D4F,#FF8A3D 30%,#9A958C 50%,#9BD35A 70%,#2FD27A';
+  const altStops = '#F7931A,#C9A15A 50%,#8EA2FF';
+  return doc(`<div id="card" class="page mk" style="--glow:${glow}">
+ <div class="hdr">${brand}<div class="pill"><b>КРИПТОРЫНОК СЕГОДНЯ</b><span>${k.day} ${MON[k.mon]} · ${DOW[k.wd]} · ${hh}</span></div></div>
+ <div class="hero">
+  <div><div class="lbl">Состояние рынка</div><h1 class="${vc}">${vt}</h1><p>${esc(sub)}</p></div>
+  <div class="card bt"><div class="bh"><span class="coin">₿</span><div><div class="lbl">Bitcoin</div><b>${price(d.btc.price)}</b></div><div class="bc">${chg(d.btc.chg)}<small>7 д ${sg(d.btc.ch7)}</small></div></div>${spark(d.btc.spark, 380, 62, d.btc.ch7 >= 0, 'bt')}<div class="rg"><span>мин 24ч ${price(d.btc.lo)}</span><span>макс 24ч ${price(d.btc.hi)}</span></div></div>
+ </div>
+ <div class="main">
+  <div class="card hmw"><div class="hmh"><span class="lbl">Тепловая карта · топ-30 · 24 ч</span><span class="hl"><i style="background:${heatColor(-7)}"></i>−7%<i style="background:${heatColor(0)}"></i>0<i style="background:${heatColor(7)}"></i>+7%</span></div>${heatmap(d.heat, 748, 552)}</div>
+  <div class="side">
+   <div class="card kp"><div><div class="lbl">Капитализация</div><b>${big(d.cap).replace(' трлн', 'T').replace(' млрд', 'B')}</b>${chg(d.capChg)}</div><div><div class="lbl">Объём 24 ч</div><b>${big(d.vol).replace(' трлн', 'T').replace(' млрд', 'B')}</b><small>${grp(d.vol / d.cap * 100, 1)}% от кап.</small></div>
+    <div><div class="lbl">Доминация BTC</div><b>${grp(d.dom, 1)}%</b></div><div><div class="lbl">Доминация ETH</div><b>${grp(d.domEth, 1)}%</b></div></div>
+   <div class="card">${meter(d.fng.now, fngStops, 'Страх и жадность', `${d.fng.label} · вчера ${d.fng.yesterday} · неделя назад ${d.fng.week}`)}</div>
+   <div class="card">${meter(d.alt, altStops, 'Сезон альтов', d.alt >= 75 ? 'АЛЬТСЕЗОН · альты сильнее BTC' : d.alt <= 25 ? 'СЕЗОН BITCOIN · BTC сильнее альтов' : 'НЕЙТРАЛЬНО · ' + d.alt + '% альтов из топ-50 обгоняют BTC за 30 дней')}</div>
+   <div class="card br"><div class="mh"><span class="lbl">Ширина рынка · топ-100</span><b><span class="up">${d.up}</span> / <span class="dn">${d.down}</span></b></div><div class="bb"><i style="width:${d.up / d.n * 100}%"></i></div><div class="ms">растут / падают за 24 часа</div></div>
+  </div>
+ </div>
+ <div class="bot"><div class="card sp">${spot}</div><div class="card sp">${spot2}</div></div>
+ <div class="foot" style="margin-top:18px"><span>Данные: CoinGecko · alternative.me${L ? ' · Coinalyze' : ''}</span><span><b>@Filin1Radar</b></span></div>
+</div>`, `
+.mk{width:1280px;padding:40px 46px 30px;background:radial-gradient(900px 520px at 88% -12%,rgba(var(--glow),.24),transparent 60%),radial-gradient(700px 500px at -10% 112%,rgba(247,120,0,.14),transparent 60%),var(--bg)}
+.hero{display:grid;grid-template-columns:1fr 440px;gap:22px;margin-top:26px;align-items:stretch}
+.hero h1{font-size:60px;font-weight:900;letter-spacing:-1px;margin:8px 0 10px;line-height:1}.hero p{font-size:19px;color:var(--muted);font-weight:600;line-height:1.4}
+.bt{padding:16px 22px}.bh{display:flex;align-items:center;gap:14px}.bh .coin{width:48px;height:48px;border-radius:50%;background:#F7931A;color:#111;display:grid;place-items:center;font-weight:900;font-size:26px}
+.bh b{font-size:36px;font-weight:900;letter-spacing:-.5px}.bc{margin-left:auto;text-align:right}.bc small{display:block;color:var(--muted);font-size:15px;font-weight:700;margin-top:6px}
+.bt svg{display:block;margin-top:6px}.rg{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);font-weight:700}
+.main{display:grid;grid-template-columns:780px 1fr;gap:18px;margin-top:18px}
+.hmw{padding:14px 16px 16px}.hmh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.hl{font-size:14px;color:var(--muted);font-weight:700;display:flex;align-items:center;gap:6px}.hl i{width:16px;height:12px;border-radius:3px;display:inline-block;margin-left:8px}
+.hm{position:relative}.tl{position:absolute;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;text-align:center;line-height:1.05;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.tl b{font-weight:900;letter-spacing:-.5px;color:#fff}.tl span{font-weight:800;color:rgba(255,255,255,.92);margin-top:3px}.tl small{font-size:14px;font-weight:700;color:rgba(255,255,255,.75);margin-top:5px}
+.side{display:flex;flex-direction:column;gap:14px}.side .card{padding:14px 18px}
+.kp{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}.kp b{display:block;font-size:28px;font-weight:900;margin:4px 0 4px;white-space:nowrap}.kp small{font-size:14px;color:var(--muted);font-weight:700}.kp .chg{font-size:15px;padding:3px 8px}
+.mh{display:flex;justify-content:space-between;align-items:baseline}.mh b{font-size:30px;font-weight:900}
+.mbar{position:relative;height:12px;border-radius:7px;margin:10px 0 8px}.mbar i{position:absolute;top:-6px;width:8px;height:24px;margin-left:-4px;border-radius:4px;background:#F3F1EC;box-shadow:0 0 0 3px #0A0A0D}
+.ms{font-size:14px;color:var(--muted);font-weight:700}
+.bb{height:12px;border-radius:7px;background:var(--rd);margin:10px 0 8px;overflow:hidden}.bb i{display:block;height:100%;background:var(--gr)}
+.bot{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}.sp{padding:16px 20px;min-height:236px}
+.mv{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:10px}.mr{display:grid;grid-template-columns:1fr auto 92px;gap:10px;align-items:center;height:52px;border-bottom:1px solid var(--line);font-size:20px}.mr:last-child{border:0}
+.mr b{font-weight:900}.mr span{color:var(--muted);font-weight:700;font-size:17px}.mr em{font-style:normal;font-weight:900;text-align:right}
+.sc{margin-top:8px}.sr{display:grid;grid-template-columns:230px 1fr 82px;gap:12px;align-items:center;height:23.5px;font-size:15px;font-weight:700}.sr em{font-style:normal;font-weight:900;text-align:right}
+.st{height:10px;background:#1C1A20;border-radius:6px;overflow:hidden}.st i{display:block;height:100%;border-radius:6px}.st i.p{background:var(--gr)}.st i.n{background:var(--rd)}
+.lq2{display:flex;align-items:baseline;gap:14px;margin-top:8px}.lq2 b{font-size:38px;font-weight:900}.lq2 span{color:var(--muted);font-weight:700;font-size:17px}
+.ls{height:12px;border-radius:7px;background:var(--gr);overflow:hidden;margin-top:10px}.ls i{display:block;height:100%;background:var(--rd)}
+.ln{display:flex;justify-content:space-between;font-size:16px;font-weight:800;margin-top:6px}
+.lh{display:flex;align-items:flex-end;gap:3px;height:62px;margin-top:12px}.lh i{flex:1;background:linear-gradient(180deg,var(--or2),var(--or));border-radius:3px 3px 0 0;opacity:.85}`);
+}
+
+module.exports = { daily, etf, deriv, weekly, liq, gap, market };

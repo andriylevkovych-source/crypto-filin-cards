@@ -1,6 +1,17 @@
 // Sample data for local preview (node src/render.js all --mock)
 const walk = (n, start, drift, vol, seed = 1) => { let s = seed, v = start; return Array.from({ length: n }, () => { s = (s * 9301 + 49297) % 233280; v += (s / 233280 - .5) * vol + drift; return v; }); };
 module.exports = {
+  market: (() => {
+    const syms = [['BTC', 44338, 1.5, 880e9], ['ETH', 1391, 2.5, 168e9], ['XRP', .74, .6, 44e9], ['BNB', 431, 2.8, 62e9], ['SOL', 55.3, 1.0, 29e9], ['TRX', .21, -.4, 19e9], ['DOGE', .11, -2.1, 16e9], ['ADA', .31, 3.4, 11e9], ['HYPE', 63.2, 3.8, 21e9], ['LINK', 9.1, 1.2, 6e9], ['BCH', 310, -1.4, 6.1e9], ['XLM', .17, .2, 5e9], ['AVAX', 13.2, 4.6, 5.4e9], ['SUI', 1.8, -3.9, 6e9], ['LTC', 61, .8, 4.6e9], ['TON', 2.1, -.7, 5.1e9], ['HBAR', .12, 5.9, 4.9e9], ['DOT', 2.9, 1.6, 4.4e9], ['XMR', 210, -.3, 3.9e9], ['UNI', 5.2, 7.8, 3.2e9], ['AAVE', 160, 2.2, 2.4e9], ['NEAR', 1.9, -5.2, 2.3e9], ['PEPE', .000006, 9.1, 2.5e9], ['APT', 3.1, .4, 1.9e9], ['ICP', 4.2, -1.1, 2.2e9], ['ONDO', .61, 2.9, 1.9e9], ['ETC', 12.4, .3, 1.8e9], ['TAO', 240, -6.4, 2.1e9], ['ENA', .29, 4.4, 1.7e9], ['ARB', .21, -2.6, 1.1e9]];
+    const heat = syms.map(([sym, price, chg, cap]) => ({ sym, name: sym, price, chg, cap, ch7: chg * 2 }));
+    const s = [...heat].sort((a, b) => b.chg - a.chg);
+    return { cap: 1.67e12, capChg: 1.2, vol: 69.9e9, dom: 53.2, domEth: 10.4,
+      btc: { price: 44338, chg: 1.5, ch1: .2, ch7: -3.1, spark: walk(84, 46000, -25, 400, 7), hi: 44890, lo: 43410 },
+      heat, up: 71, down: 29, n: 100, gainers: s.slice(0, 3), losers: s.slice(-3).reverse(), alt: 38,
+      fng: { now: 6, label: 'ЭКСТРЕМАЛЬНЫЙ СТРАХ', yesterday: 9, week: 21 },
+      sectors: [['Meme', 4.8], ['AI', 3.1], ['DeFi', 2.4], ['Layer 2', 1.9], ['Gaming', .6], ['RWA', -.4], ['DePIN', -1.2], ['Privacy', -2.3]].map(([name, chg]) => ({ name, chg })),
+      liq24: { total: 373e6, long: 182.7e6, short: 190.4e6, source: 'all', hours: walk(24, 15e6, 0, 9e6, 3).map(Math.abs) } };
+  })(),
   daily: {
     cap: 2.64e12, capChg: 1.2, capCurve: walk(42, 2.55e12, 2e9, 2e10, 3),
     dom: 59.7, domChg: -0.18, domCurve: walk(42, 60.2, -0.015, 0.12, 5), vol: 61.3e9,
