@@ -328,7 +328,8 @@ async function market() {
   let liq24 = null;
   try { const L = await liq(); liq24 = { total: L.total, long: L.long, short: L.short, source: L.source, hours: L.hours.map(h => h.long + h.short) }; } catch (e) { console.error('market liq failed:', e.message); }
   const g = glob.data;
-  const coins = top.filter(c => !STABLE.test(c.symbol) && !/usd|wrapped|staked|bridged/i.test(c.name) && c.price_change_percentage_24h != null);
+  const flat = c => { const p = c.sparkline_in_7d?.price || []; return p.length > 10 && Math.max(...p) / Math.min(...p) < 1.02; };
+  const coins = top.filter(c => !STABLE.test(c.symbol) && !/^usd|usd$|eur$/i.test(c.symbol) && !/usd|wrapped|staked|bridged|treasury|tokenized|yield|fund/i.test(c.name) && !flat(c) && c.price_change_percentage_24h != null);
   const btc = coins.find(c => c.id === 'bitcoin');
   const t100 = coins.slice(0, 100);
   const up = t100.filter(c => c.price_change_percentage_24h >= 0).length;
@@ -342,8 +343,12 @@ async function market() {
   const sectors = bigCats.sort((a, b) => b.market_cap - a.market_cap).slice(0, 14).map(c => ({ name: c.name, chg: c.market_cap_change_24h }))
     .sort((a, b) => b.chg - a.chg);
   const f = fng.data.map(d => +d.value);
+  // 24h change of the non-stable top-100 basket (CoinGecko's global figure is skewed by stablecoins and odd tokens)
+  const capNow = t100.reduce((a, c) => a + c.market_cap, 0), capPrev = t100.reduce((a, c) => a + c.market_cap / (1 + c.price_change_percentage_24h / 100), 0);
+  const chgs = t100.map(c => c.price_change_percentage_24h).sort((a, b) => a - b);
   return {
-    cap: g.total_market_cap.usd, capChg: g.market_cap_change_percentage_24h_usd, vol: g.total_volume.usd,
+    basketChg: (capNow / capPrev - 1) * 100, median: chgs[Math.floor(chgs.length / 2)],
+    cap: g.total_market_cap.usd, capChg: (capNow / capPrev - 1) * 100, vol: g.total_volume.usd,
     dom: g.market_cap_percentage.btc, domEth: g.market_cap_percentage.eth,
     btc: { price: btc.current_price, chg: btc.price_change_percentage_24h, ch1: btc.price_change_percentage_1h_in_currency, ch7: btc.price_change_percentage_7d_in_currency, spark: thin(btc.sparkline_in_7d.price, 84), hi: btc.high_24h, lo: btc.low_24h },
     heat: coins.slice(0, 30).map(pick),

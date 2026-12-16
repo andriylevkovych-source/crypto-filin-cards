@@ -393,7 +393,7 @@ function meter(val, stops, label, sub) {
   return `<div class="mt"><div class="mh"><span class="lbl">${label}</span><b>${val}</b></div><div class="mbar" style="background:linear-gradient(90deg,${stops})"><i style="left:${Math.max(1, Math.min(99, val))}%"></i></div><div class="ms">${sub}</div></div>`;
 }
 function verdict(d) {
-  const c = d.capChg, br = d.up / d.n;
+  const c = d.median != null ? (d.capChg + d.median) / 2 : d.capChg, br = d.up / d.n;
   if (c >= 3) return ['РЫНОК РАСТЁТ', 'up'];
   if (c >= 1) return [br > .7 ? 'ШИРОКИЙ РОСТ' : 'УВЕРЕННЫЙ ПЛЮС', 'up'];
   if (c >= 0) return ['ОСТОРОЖНЫЙ ПЛЮС', 'up'];
@@ -409,12 +409,13 @@ function market(d) {
   const sg = (v, dd = 1) => (v >= 0 ? '+' : '−') + grp(Math.abs(v), dd) + '%';
   const lead = d.gainers[0], lag = d.losers[0];
   const sub = `Растут ${d.up} из ${d.n} монет топ-100 · лидер ${lead.sym} ${sg(lead.chg)} · аутсайдер ${lag.sym} ${sg(lag.chg)}`;
+  const nm = n => n.replace(/\s*\(.*?\)/g, '').replace(/^Decentralized Finance$/, 'DeFi').slice(0, 26);
   // rotating spotlight: changes every run (2 slots a day)
   const turn = (Math.floor(Date.now() / 864e5) * 2 + (k.hour >= 15 ? 1 : 0)) % 3;
   const mv = (arr, cls) => arr.map(c => `<div class="mr"><b>${esc(c.sym)}</b><span>${price(c.price)}</span><em class="${cls}">${sg(c.chg)}</em></div>`).join('');
   const movers = `<div class="lbl">Лидеры и аутсайдеры · топ-100 · 24 ч</div><div class="mv"><div>${mv(d.gainers, 'up')}</div><div>${mv(d.losers, 'dn')}</div></div>`;
   const smx = Math.max(1, ...d.sectors.map(s => Math.abs(s.chg)));
-  const sectors = d.sectors.length >= 4 ? `<div class="lbl">Сектора рынка · изменение капитализации за 24 ч</div><div class="sc">${[...d.sectors.slice(0, 4), ...d.sectors.slice(-4)].filter((s, i, a) => a.indexOf(s) === i).map(s => `<div class="sr"><span>${esc(s.name.replace(/\s*\(.*?\)/g, '').slice(0, 26))}</span><div class="st"><i class="${s.chg >= 0 ? 'p' : 'n'}" style="width:${Math.max(3, Math.abs(s.chg) / smx * 100)}%"></i></div><em class="${s.chg >= 0 ? 'up' : 'dn'}">${sg(s.chg)}</em></div>`).join('')}</div>` : movers;
+  const sectors = d.sectors.length >= 4 ? `<div class="lbl">Сектора рынка · изменение капитализации за 24 ч</div><div class="sc">${[...d.sectors.slice(0, 4), ...d.sectors.slice(-4)].filter((s, i, a) => a.indexOf(s) === i).map(s => `<div class="sr"><span>${esc(nm(s.name))}</span><div class="st"><i class="${s.chg >= 0 ? 'p' : 'n'}" style="width:${Math.max(3, Math.abs(s.chg) / smx * 100)}%"></i></div><em class="${s.chg >= 0 ? 'up' : 'dn'}">${sg(s.chg)}</em></div>`).join('')}</div>` : movers;
   const L = d.liq24;
   const liqHtml = L ? (() => { const ls = L.long / L.total * 100, mx = Math.max(...L.hours) || 1;
     return `<div class="lbl">Ликвидации за 24 ч</div><div class="lq2"><b>${mln(L.total)}</b><span>${ls >= 60 ? 'выносило лонги' : ls <= 40 ? 'выносило шорты' : 'в обе стороны'}</span></div>
