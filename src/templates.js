@@ -394,8 +394,13 @@ function meter(val, stops, label, sub) {
 }
 function verdict(d) {
   const c = d.median != null ? (d.capChg + d.median) / 2 : d.capChg, br = d.up / d.n;
+  const b = d.btc.chg, m = d.median ?? c;
+  if (Math.abs(b) < .7 && m >= 1.2 && br > .65) return ['АЛЬТЫ ТЯНУТ РЫНОК', 'up'];
+  if (Math.abs(b) < .7 && m <= -1.2 && br < .35) return ['АЛЬТЫ ПОД ДАВЛЕНИЕМ', 'dn'];
+  if (b >= 1.5 && m < b - 2) return ['BITCOIN ВЕДЁТ РЫНОК', 'up'];
+  if (b <= -1.5 && m > b + 2) return ['BITCOIN ДАВИТ НА РЫНОК', 'dn'];
   if (c >= 3) return ['РЫНОК РАСТЁТ', 'up'];
-  if (c >= 1) return [br > .7 ? 'ШИРОКИЙ РОСТ' : 'УВЕРЕННЫЙ ПЛЮС', 'up'];
+  if (c >= 1) return [br > .75 && c >= 1.5 ? 'ШИРОКИЙ РОСТ' : 'УВЕРЕННЫЙ ПЛЮС', 'up'];
   if (c >= 0) return ['ОСТОРОЖНЫЙ ПЛЮС', 'up'];
   if (c > -1) return ['ЛЁГКИЙ МИНУС', 'dn'];
   if (c > -3) return [br < .3 ? 'ШИРОКОЕ СНИЖЕНИЕ' : 'РЫНОК ПОД ДАВЛЕНИЕМ', 'dn'];
