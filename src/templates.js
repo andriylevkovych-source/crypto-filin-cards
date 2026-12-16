@@ -567,7 +567,7 @@ function marketV2(d) {
   ${ring(d.alt, acol, 'Сезон альтов', d.alt >= 75 ? 'АЛЬТСЕЗОН' : d.alt <= 25 ? 'СЕЗОН BITCOIN' : 'НЕЙТРАЛЬНО', 'b')}
   ${ring(d.up / d.n * 100, bcol, 'Монет в плюсе', `${d.up} из ${d.n}`, 'c')}
  </div>
- ${(d.events || []).length && k.hour < 17 ? `<div class="ev2"><h3>📅 Сегодня на радаре</h3>${d.events.slice(0, 4).map(e => `<div class="er"><i>${e.time}</i><span>${esc(e.title)}</span>${e.high ? '<em>ВАЖНО</em>' : ''}</div>`).join('')}</div>` : ''}
+ ${(d.events || []).length && d.showEvents ? `<div class="ev2"><h3>📅 Сегодня на радаре</h3>${d.events.slice(0, 4).map(e => `<div class="er"><i>${e.time}</i><span>${esc(e.title)}</span>${e.high ? '<em>ВАЖНО</em>' : ''}</div>`).join('')}</div>` : ''}
  <div class="foot2"><span>CoinGecko · alternative.me${L ? ' · Coinalyze' : ''}</span><b>@Filin1Radar</b></div>
 </div>`, `
 .m2{width:1280px;background:radial-gradient(900px 600px at 50% 120%,rgba(var(--rgb),.22),transparent 60%),#0A0A0D;padding-bottom:34px;position:relative;overflow:hidden}
