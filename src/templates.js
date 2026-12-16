@@ -476,4 +476,103 @@ function market(d) {
 .lh{display:flex;align-items:flex-end;gap:3px;height:62px;margin-top:12px}.lh i{flex:1;background:linear-gradient(180deg,var(--or2),var(--or));border-radius:3px 3px 0 0;opacity:.85}`);
 }
 
-module.exports = { daily, etf, deriv, weekly, liq, gap, market };
+// ---------- MARKET TODAY v2 (owl hero, mood-driven) ----------
+function ring(val, color, label, sub, id) {
+  const R = 62, C = 2 * Math.PI * R, v = Math.max(0, Math.min(100, val));
+  return `<div class="rg2"><svg width="160" height="160" viewBox="0 0 160 160"><defs><filter id="f${id}"><feGaussianBlur stdDeviation="4"/></filter></defs>
+<circle cx="80" cy="80" r="${R}" stroke="#26232B" stroke-width="14" fill="none"/>
+<circle cx="80" cy="80" r="${R}" stroke="${color}" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${C * v / 100} ${C}" transform="rotate(-90 80 80)" filter="url(#f${id})" opacity=".7"/>
+<circle cx="80" cy="80" r="${R}" stroke="${color}" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${C * v / 100} ${C}" transform="rotate(-90 80 80)"/>
+<text x="80" y="92" text-anchor="middle" style="font-size:40px;font-weight:900;fill:#fff">${Math.round(val)}</text></svg>
+<div class="rl">${label}</div><div class="rs" style="color:${color}">${sub}</div></div>`;
+}
+const MOOD = {
+  up: { c: '#2FE07A', rgb: '47,224,122', tint: 'rgba(30,200,110,.35)' },
+  dn: { c: '#FF4D4F', rgb: '255,77,79', tint: 'rgba(230,40,50,.38)' },
+  alt: { c: '#B77BFF', rgb: '183,123,255', tint: 'rgba(150,90,255,.35)' },
+  flat: { c: '#F7A600', rgb: '247,166,0', tint: 'rgba(247,166,0,.18)' },
+};
+const OWL_SAYS = {
+  'АЛЬТЫ ТЯНУТ РЫНОК': ['Альты бегут впереди биткоина — смотрим, хватит ли объёмов', 'Биткоин отдыхает, альты работают'],
+  'АЛЬТЫ ПОД ДАВЛЕНИЕМ': ['Альты сливают сильнее биткоина — осторожнее с плечами', 'Биткоин держится, альтам тяжело'],
+  'BITCOIN ВЕДЁТ РЫНОК': ['Биткоин тащит рынок за собой — альты догоняют', 'День биткоина: деньги идут в первую монету'],
+  'BITCOIN ДАВИТ НА РЫНОК': ['Биткоин тянет рынок вниз — следим за уровнями', 'Первая монета под давлением, альты держатся'],
+  'РЫНОК РАСТЁТ': ['Быки проснулись — главное не гнаться за зелёными свечами', 'Зелёный день на рынке'],
+  'ШИРОКИЙ РОСТ': ['Растёт почти всё — настроение улучшается', 'Покупатели вернулись по всему рынку'],
+  'УВЕРЕННЫЙ ПЛЮС': ['Рынок спокойно подрастает', 'Покупатели понемногу берут своё'],
+  'ОСТОРОЖНЫЙ ПЛЮС': ['Рынок думает, но склоняется к росту', 'Тихий плюс — импульса пока нет'],
+  'ЛЁГКИЙ МИНУС': ['Рынок немного выдыхает — без паники', 'Небольшая коррекция, ждём импульс'],
+  'РЫНОК ПОД ДАВЛЕНИЕМ': ['Продавцы сильнее — смотрим на поддержки', 'Рынок под давлением, кэш тоже позиция'],
+  'ШИРОКОЕ СНИЖЕНИЕ': ['Падает почти всё — рынок нервничает', 'Красный день по всему рынку'],
+  'РАСПРОДАЖА': ['Жёсткая распродажа — паника не стратегия', 'Красный день: эмоции на максимуме'],
+};
+function marketV2(d) {
+  const k = kyivParts();
+  const hh = new Date().toLocaleTimeString('ru-RU', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit' });
+  const [vt, vc] = verdict(d);
+  const key = /АЛЬТЫ ТЯНУТ/.test(vt) || d.alt >= 75 && vc === 'up' ? 'alt' : Math.abs((d.capChg + (d.median ?? d.capChg)) / 2) < .4 ? 'flat' : vc;
+  const M = MOOD[key];
+  const turn = Math.floor(Date.now() / 3600e3);
+  const says = (OWL_SAYS[vt] || ['Следим за рынком'])[turn % 2];
+  const sg = (v, dd = 1) => (v >= 0 ? '+' : '−') + grp(Math.abs(v), dd) + '%';
+  const words = vt.split(' '), half = Math.ceil(words.length / 2);
+  const title = words.length > 2 ? words.slice(0, half).join(' ') + '<br>' + words.slice(half).join(' ') : vt;
+  const mover = (c, up) => `<div class="mv2 ${up ? 'u' : 'd'}"><b>${esc(c.sym)}</b><em>${sg(c.chg)}</em><span>${price(c.price)}</span></div>`;
+  const fcol = d.fng.now < 25 ? '#FF4D4F' : d.fng.now < 45 ? '#FF8A3D' : d.fng.now <= 55 ? '#C9C2B4' : '#2FE07A';
+  const acol = d.alt >= 75 ? '#B77BFF' : d.alt <= 25 ? '#F7931A' : '#C9A15A';
+  const bcol = d.up / d.n >= .5 ? '#2FE07A' : '#FF4D4F';
+  const L = d.liq24, ls = L ? L.long / L.total * 100 : 0;
+  return doc(`<div id="card" class="m2" style="--c:${M.c};--rgb:${M.rgb}">
+ <div class="hero2"><div class="owl" style="background-image:url(${A('owl-hoodie.png')})"></div><div class="tint" style="background:${M.tint}"></div><div class="fade"></div>
+  <div class="hc">
+   <div class="tp">${brand}</div>
+   <div class="tag">КРИПТОРЫНОК СЕГОДНЯ · ${k.day} ${MON[k.mon]} · ${hh}</div>
+   <h1>${title}</h1>
+   <div class="bub">🦉 ${esc(says)}</div>
+   <div class="bx"><span class="coin">₿</span><b>${price(d.btc.price)}</b><em class="${d.btc.chg >= 0 ? 'up' : 'dn'}">${sg(d.btc.chg, 2)}</em><small>за 24 ч</small></div>
+  </div>
+ </div>
+ <div class="row3">
+  <div class="kp2"><span>Капитализация</span><b>${big(d.cap).replace(' трлн', 'T').replace(' млрд', 'B')}</b><em class="${d.capChg >= 0 ? 'up' : 'dn'}">${sg(d.capChg)}</em></div>
+  <div class="kp2"><span>Объём 24 ч</span><b>${big(d.vol).replace(' трлн', 'T').replace(' млрд', 'B')}</b><em style="color:var(--muted)">${grp(d.vol / d.cap * 100, 1)}% от кап.</em></div>
+  <div class="kp2"><span>Доминация BTC</span><b>${grp(d.dom, 1)}%</b><em style="color:var(--muted)">ETH ${grp(d.domEth, 1)}%</em></div>
+  <div class="kp2"><span>Ликвидации 24 ч</span><b>${L ? mln(L.total).replace(' млн', 'M') : '—'}</b><em class="${ls >= 60 ? 'dn' : ls <= 40 ? 'up' : ''}" style="${ls > 40 && ls < 60 ? 'color:var(--muted)' : ''}">${L ? (ls >= 60 ? 'лонги ' + Math.round(ls) + '%' : ls <= 40 ? 'шорты ' + Math.round(100 - ls) + '%' : 'поровну') : ''}</em></div>
+ </div>
+ <div class="mid2">
+  <div class="pn"><h3>🚀 Ракеты дня</h3>${d.gainers.map(c => mover(c, true)).join('')}</div>
+  <div class="pn"><h3>🩸 Аутсайдеры</h3>${d.losers.map(c => mover(c, false)).join('')}</div>
+ </div>
+ <div class="rings">
+  ${ring(d.fng.now, fcol, 'Страх и жадность', d.fng.label.replace('ЭКСТРЕМАЛЬНЫЙ', 'СИЛЬНЫЙ').replace('ЭКСТРЕМАЛЬНАЯ', 'СИЛЬНАЯ'), 'a')}
+  ${ring(d.alt, acol, 'Сезон альтов', d.alt >= 75 ? 'АЛЬТСЕЗОН' : d.alt <= 25 ? 'СЕЗОН BITCOIN' : 'НЕЙТРАЛЬНО', 'b')}
+  ${ring(d.up / d.n * 100, bcol, 'Монет в плюсе', `${d.up} из ${d.n}`, 'c')}
+ </div>
+ <div class="foot2"><span>CoinGecko · alternative.me${L ? ' · Coinalyze' : ''}</span><b>@Filin1Radar</b></div>
+</div>`, `
+.m2{width:1280px;background:radial-gradient(900px 600px at 50% 120%,rgba(var(--rgb),.22),transparent 60%),#0A0A0D;padding-bottom:34px;position:relative;overflow:hidden}
+.hero2{position:relative;height:640px;overflow:hidden}
+.owl{position:absolute;right:-40px;top:0;width:760px;height:640px;background-size:cover;background-position:center 30%}
+.tint{position:absolute;inset:0;mix-blend-mode:color}
+.fade{position:absolute;inset:0;background:linear-gradient(90deg,#0A0A0D 0%,#0A0A0D 38%,rgba(10,10,13,.75) 52%,rgba(10,10,13,0) 72%),linear-gradient(0deg,#0A0A0D 0%,rgba(10,10,13,0) 30%)}
+.hc{position:absolute;left:52px;top:44px;bottom:44px;width:720px;display:flex;flex-direction:column;align-items:flex-start}.hc .bx{margin-top:auto}
+.tag{display:inline-block;margin-top:34px;padding:10px 18px;border-radius:14px;border:2px solid rgba(var(--rgb),.6);background:rgba(var(--rgb),.12);color:var(--c);font-weight:800;font-size:20px;letter-spacing:1.5px}
+.hc h1{font-size:92px;font-weight:900;line-height:.96;letter-spacing:-2px;margin-top:22px;color:#fff;text-shadow:0 0 40px rgba(var(--rgb),.55)}
+.hc h1{background:linear-gradient(180deg,#fff 10%,var(--c) 120%);-webkit-background-clip:text;color:transparent}
+.bub{margin-top:26px;display:inline-block;font-size:24px;font-weight:700;color:#EDE8DF;background:rgba(20,19,24,.85);border:1.5px solid #3A352E;border-radius:18px 18px 18px 4px;padding:14px 20px;max-width:640px;line-height:1.3}
+.bx{display:flex;align-items:center;gap:16px;margin-top:30px}.bx .coin{width:58px;height:58px;border-radius:50%;background:#F7931A;color:#111;display:grid;place-items:center;font-weight:900;font-size:32px;box-shadow:0 0 30px rgba(247,147,26,.6)}
+.bx b{font-size:58px;font-weight:900;letter-spacing:-1px}.bx em{font-style:normal;font-size:30px;font-weight:900}.bx small{color:var(--muted);font-size:18px;font-weight:700}
+.row3{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:0 46px;margin-top:-10px;position:relative}
+.kp2{background:linear-gradient(180deg,#19171D,#121115);border:1.5px solid #2A2620;border-radius:20px;padding:18px 20px}
+.kp2 span{display:block;font-size:15px;letter-spacing:1.5px;color:var(--muted);font-weight:700;text-transform:uppercase}.kp2 b{display:block;font-size:40px;font-weight:900;margin:6px 0 2px}.kp2 em{font-style:normal;font-weight:800;font-size:19px}
+.mid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 46px;margin-top:16px}
+.pn{background:linear-gradient(180deg,#19171D,#121115);border:1.5px solid #2A2620;border-radius:20px;padding:16px 20px}.pn h3{font-size:24px;font-weight:900;margin-bottom:8px}
+.mv2{display:grid;grid-template-columns:1fr auto 130px;align-items:center;gap:14px;height:62px;border-top:1px solid #2A2620}
+.mv2 b{font-size:30px;font-weight:900}.mv2 span{font-size:20px;color:var(--muted);font-weight:700;text-align:right}
+.mv2 em{font-style:normal;font-size:28px;font-weight:900;padding:4px 14px;border-radius:12px}.mv2.u em{color:#2FE07A;background:rgba(47,224,122,.13)}.mv2.d em{color:#FF4D4F;background:rgba(255,77,79,.13)}
+.rings{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:0 46px;margin-top:16px}
+.rg2{background:linear-gradient(180deg,#19171D,#121115);border:1.5px solid #2A2620;border-radius:20px;padding:14px 10px 16px;text-align:center}.rg2 svg{display:block;margin:0 auto}
+.rl{font-size:17px;letter-spacing:1.2px;color:var(--muted);font-weight:800;text-transform:uppercase;margin-top:4px}.rs{font-size:20px;font-weight:900;margin-top:4px;letter-spacing:.5px}
+.foot2{display:flex;justify-content:space-between;padding:22px 46px 0;color:var(--muted);font-size:16px;font-weight:600}.foot2 b{color:var(--or)}`);
+}
+
+module.exports = { daily, etf, deriv, weekly, liq, gap, market: marketV2, marketHeat: market };
