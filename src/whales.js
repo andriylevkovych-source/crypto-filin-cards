@@ -32,16 +32,19 @@ const px = v => '$' + (v >= 1000 ? grp(Math.round(v)) : v >= 10 ? grp(v, 1) : gr
 const short = a => a.slice(0, 6) + '…' + a.slice(-4);
 
 async function whaleList() {
-  const cached = read('list.json', null);
+  const cached = read('list2.json', null);
   if (cached && Date.now() - cached.ts < LIST_TTL_H * 3600e3) return cached.list;
   const r = await fetch('https://stats-data.hyperliquid.xyz/Mainnet/leaderboard');
   if (!r.ok) { if (cached) return cached.list; throw new Error('leaderboard HTTP ' + r.status); }
   const rows = (await r.json()).leaderboardRows || [];
-  const list = rows
-    .filter(x => +x.accountValue > 3e6 && !/hlp|vault|liquidator/i.test(x.displayName || ''))
-    .sort((a, b) => +b.accountValue - +a.accountValue).slice(0, TOP_N)
+  const vol = x => { const m = (x.windowPerformances || []).find(w => w[0] === 'month'); return m ? +m[1].vlm || 0 : 0; };
+  const ok = rows.filter(x => +x.accountValue > 2e6 && !/hlp|vault|liquidator|assistance/i.test(x.displayName || ''));
+  const byVal = [...ok].sort((a, b) => +b.accountValue - +a.accountValue).slice(0, 20);
+  const byVol = [...ok].sort((a, b) => vol(b) - vol(a)).slice(0, TOP_N);
+  const seen = new Set();
+  const list = [...byVol, ...byVal].filter(x => !seen.has(x.ethAddress) && seen.add(x.ethAddress))
     .map(x => ({ a: x.ethAddress.toLowerCase(), name: x.displayName || null }));
-  write('list.json', { ts: Date.now(), list });
+  write('list2.json', { ts: Date.now(), list });
   return list;
 }
 
