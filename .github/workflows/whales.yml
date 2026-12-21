@@ -1,0 +1,28 @@
+name: whales
+on:
+  workflow_dispatch:   # triggered by Make.com every ~15 min (GitHub cron is unreliable)
+permissions:
+  contents: write
+concurrency: { group: whales, cancel-in-progress: false }
+jobs:
+  whales:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Track whales
+        run: |
+          git config --global user.name "crypto-filin-bot"
+          git config --global user.email "actions@users.noreply.github.com"
+          REMOTE="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads origin whales >/dev/null 2>&1; then
+            git clone -q --depth 1 --branch whales "$REMOTE" wd
+          else
+            mkdir wd && git -C wd init -q -b whales && git -C wd remote add origin "$REMOTE"
+          fi
+          node src/whales.js wd
+          git -C wd add -A
+          git -C wd commit -qm "whales $(date -u +%FT%TZ)" || echo "nothing to commit"
+          git -C wd push -q origin whales
