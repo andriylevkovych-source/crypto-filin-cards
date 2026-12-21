@@ -25,4 +25,4 @@ jobs:
           node src/whales.js wd
           git -C wd add -A
           git -C wd commit -qm "whales $(date -u +%FT%TZ)" || echo "nothing to commit"
-          git -C wd push -q origin whales
+          git -C wd push -q -f origin HEAD:whales
