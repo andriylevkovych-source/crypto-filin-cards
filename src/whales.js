@@ -72,6 +72,56 @@ function post_(ev) {
   return L.join('\n');
 }
 
+// ---------- big movers among top-150 coins (CoinGecko) ----------
+const STABLE_RE = /^(usdt|usdc|dai|fdusd|usde|usds|tusd|pyusd|usdd|usd1|busd|usdtb|rlusd|gho|frax|eurc|susde|xaut|paxg|wbtc|weth|steth|wsteth|weeth|cbbtc|wbeth|reth|lbtc|jitosol|bnsol|usdg|usyc|usdy|bsc-usd)$/i;
+const pct = (v, d = 1) => (v >= 0 ? '+' : '−') + grp(Math.abs(v), d) + '%';
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function moverPost(c, kind, rankUp, rankDown) {
+  const up = c.ch >= 0, sym = c.symbol.toUpperCase(), name = c.name;
+  const per = kind === '1h' ? 'ЗА ЧАС' : 'ЗА СУТКИ';
+  const verb = up ? (Math.abs(c.ch) >= 25 ? pick(['ВЗЛЕТЕЛ', 'ВЫСТРЕЛИЛ']) : pick(['ВЗЛЕТЕЛ', 'РЕЗКО ВЫРОС', 'РВАНУЛ ВВЕРХ'])) : (Math.abs(c.ch) >= 25 ? pick(['РУХНУЛ', 'ОБВАЛИЛСЯ']) : pick(['РЕЗКО УПАЛ', 'ПРОВАЛИЛСЯ']));
+  const head = `${up ? '🚀' : '🩸'} <b>${name.toUpperCase()} (${sym}) ${verb} НА ${grp(Math.abs(c.ch), 1)}% ${per}</b>`;
+  let lead = `${sym} сейчас стоит ${px(c.price)}`;
+  if (kind === '24h' && up && rankUp === 1) lead += ' — это лучший результат среди топ-100 монет за сутки.';
+  else if (kind === '24h' && !up && rankDown === 1) lead += ' — это худший результат среди топ-100 монет за сутки.';
+  else if (kind === '1h') lead += `, за сутки ${pct(c.ch24)}.`;
+  else lead += '.';
+  const L = [head, '', lead];
+  if (c.ch7 != null) L.push(`▫️ За 7 дней: ${pct(c.ch7)}`);
+  L.push(`▫️ Капитализация: ${usd(c.cap)} (#${c.rank})`);
+  if (c.vol) L.push(`▫️ Объём за сутки: ${usd(c.vol)}${c.cap ? ` — ${grp(c.vol / c.cap * 100, 0)}% от капитализации` : ''}`);
+  if (c.athPct != null && c.athPct < -5) L.push(`▫️ До исторического максимума: ${pct(c.athPct, 0)}`);
+  else if (c.athPct != null) L.push('▫️ Монета у исторического максимума 🔥');
+  L.push('', `#${sym}`);
+  return L.join('\n');
+}
+async function movers() {
+  const r = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=150&page=1&price_change_percentage=1h,24h,7d', { headers: { 'User-Agent': 'crypto-filin' } });
+  if (!r.ok) throw new Error('coingecko ' + r.status);
+  const all = (await r.json()).filter(c => !STABLE_RE.test(c.symbol) && !/usd|wrapped|staked|bridged|tokenized/i.test(c.name) && c.price_change_percentage_24h != null)
+    .map(c => ({ id: c.id, symbol: c.symbol, name: c.name, price: c.current_price, cap: c.market_cap, rank: c.market_cap_rank, vol: c.total_volume,
+      ch24: c.price_change_percentage_24h, ch1: c.price_change_percentage_1h_in_currency, ch7: c.price_change_percentage_7d_in_currency, athPct: c.ath_change_percentage }));
+  const top100 = all.filter(c => c.rank && c.rank <= 100);
+  const byUp = [...top100].sort((a, b) => b.ch24 - a.ch24), byDn = [...top100].sort((a, b) => a.ch24 - b.ch24);
+  const seen = read('movers.json', {}); const ts = Date.now(); const out = [];
+  for (const c of all) {
+    const big = c.rank <= 20;
+    const th24 = big ? 12 : 20, th1 = big ? 5 : 10;
+    let kind = null, ch = 0;
+    if (Math.abs(c.ch24) >= th24) { kind = '24h'; ch = c.ch24; } else if (c.ch1 != null && Math.abs(c.ch1) >= th1) { kind = '1h'; ch = c.ch1; }
+    if (!kind) continue;
+    if (/^(btc|eth)$/i.test(c.symbol) && kind === '1h') continue;
+    const last = seen[c.id];
+    if (last && ts - last.ts < 12 * 3600e3 && Math.sign(last.ch) === Math.sign(ch) && Math.abs(ch) < Math.abs(last.ch) + 15) continue;
+    seen[c.id] = { ts, ch };
+    out.push({ id: `mv-${c.id}-${kind}-${ts}`, ts, type: 'mover', coin: c.symbol.toUpperCase(), value: Math.round(ch * 10) / 10,
+      text: moverPost({ ...c, ch }, kind, byUp.indexOf(c) + 1, byDn.indexOf(c) + 1) });
+  }
+  for (const k of Object.keys(seen)) if (ts - seen[k].ts > 48 * 3600e3) delete seen[k];
+  write('movers.json', seen);
+  return out;
+}
+
 (async () => {
   const list = await whaleList();
   const prev = read('state.json', null);
@@ -106,8 +156,10 @@ function post_(ev) {
   write('state.json', now);
   const ts = Date.now();
   const old = read('events.json', { events: [] }).events.filter(e => ts - e.ts < KEEP_EVENTS_H * 3600e3);
+  let mv = [];
+  try { mv = await movers(); } catch (e) { console.error('movers failed:', e.message); }
   const fresh = evs.map(e => ({ id: `${e.addr.slice(2, 10)}-${e.coin}-${e.type}-${ts}`, ts, type: e.type, coin: e.coin, value: Math.round(e.value), text: post_(e) }));
-  write('events.json', { generatedAt: new Date(ts).toISOString(), whales: list.length, events: [...fresh, ...old] });
+  write('events.json', { generatedAt: new Date(ts).toISOString(), whales: list.length, events: [...fresh, ...mv, ...old] });
   console.log('whales', list.length, 'tracked,', Object.keys(now).length, 'ok,', fresh.length, 'new events');
   fresh.forEach(e => console.log(e.text.split('\n')[0]));
 })().catch(e => { console.error(e); process.exit(1); });
