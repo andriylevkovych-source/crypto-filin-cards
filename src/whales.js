@@ -28,7 +28,7 @@ const write = (f, v) => fs.writeFileSync(path.join(dir, f), JSON.stringify(v, nu
 
 const grp = (v, d = 0) => v.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/\u00a0/g, ' ');
 const usd = v => v >= 1e9 ? '$' + grp(v / 1e9, 2) + ' млрд' : v >= 1e6 ? '$' + grp(v / 1e6, 1) + ' млн' : '$' + grp(Math.round(v));
-const px = v => '$' + (v >= 1000 ? grp(Math.round(v)) : v >= 10 ? grp(v, 1) : grp(v, 3));
+const px = v => '$' + (v >= 1000 ? grp(Math.round(v)) : v >= 10 ? grp(v, 1) : v >= 1 ? grp(v, 2) : v >= 0.01 ? grp(v, 4) : grp(v, 6));
 const short = a => a.slice(0, 6) + '…' + a.slice(-4);
 
 async function whaleList() {
