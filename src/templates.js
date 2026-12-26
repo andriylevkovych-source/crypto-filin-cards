@@ -702,7 +702,7 @@ function flowsCard(d) {
     const spotBar = `<rect x="${sx}" y="${sv >= 0 ? mid - sh : mid}" width="22" height="${Math.max(2, sh)}" rx="4" fill="none" stroke="#F7931A" stroke-width="3" stroke-dasharray="5 3"/>`;
     const f = new Date(w.from), tt = new Date(w.to);
     const fd = x => x.toLocaleDateString('ru-RU', { timeZone: 'Europe/Kyiv', day: 'numeric', month: 'short' }).replace('.', '');
-    const lbl = `${fd(f)} – ${fd(tt)}`;
+    const lbl = `${fd(f)} – ${fd(i < 3 ? new Date(w.from + 6 * 864e5 + 3600e3) : tt)}`;
     return b + spotBar + `<text x="${wx(i) + W / 8}" y="${BH - 6}" text-anchor="middle" style="font-size:17px;font-weight:800;fill:#9A948A">${lbl}</text>`;
   }).join('');
   const barSvg = `<svg width="${W}" height="${BH}">${sep.replace(/y2="230"/g, `y2="${BH - 30}"`)}<line x1="0" y1="${mid}" x2="${W}" y2="${mid}" stroke="#55505A" stroke-width="1.5"/>${bars}</svg>`;
