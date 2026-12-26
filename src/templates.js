@@ -668,4 +668,64 @@ ${ticks}</svg>`;
 .foot2{display:flex;justify-content:space-between;padding:18px 0 0;color:var(--muted);font-size:16px;font-weight:600}.foot2 b{color:var(--or)}`);
 }
 
-module.exports = { daily, etf, deriv, weekly, liq, gap, market: marketV2, marketHeat: market, fng: fngCard };
+// ---------- WHO BUYS BTC (net taker flow by session) ----------
+function flowsCard(d) {
+  const k = kyivParts();
+  const SC = { asia: '#9AA0B4', eu: '#2BB3C0', us: '#9B8CFF', late: '#4F74FF' };
+  const bn = v => (v >= 0 ? '+' : '−') + '$' + (Math.abs(v) >= 1e9 ? grp(Math.abs(v) / 1e9, 2) + ' млрд' : grp(Math.abs(v) / 1e6, 0) + ' млн');
+  const W3 = d.weeks.slice(1), sum = (o, kk) => W3.reduce((a, w) => a + w[o][kk], 0);
+  const P = { asia: sum('perp', 'asia'), eu: sum('perp', 'eu'), us: sum('perp', 'us'), late: sum('perp', 'late') }, S = { asia: sum('spot', 'asia'), eu: sum('spot', 'eu'), us: sum('spot', 'us'), late: sum('spot', 'late') };
+  const pAll = P.asia + P.eu + P.us + P.late, sAll = S.asia + S.eu + S.us + S.late, pOther = pAll - P.us;
+  const lead = ['us', 'asia', 'eu', 'late'].sort((a, b) => P[b] - P[a])[0];
+  const leadName = { us: 'американцы', asia: 'Азия', eu: 'Европа', late: 'ночная сессия' }[lead];
+  let title, sub, col;
+  if (pAll > 0 && sAll < 0) { title = lead === 'us' ? 'ОТСКОК ВЫКУПАЮТ АМЕРИКАНЦЫ НА ФЬЮЧЕРСАХ' : 'РОСТ ДЕРЖИТСЯ НА ФЬЮЧЕРСАХ'; sub = `Покупки идут через фьючерсы (больше всех — ${leadName}), а спот продают — спрос на плечах`; col = '#F7A600'; }
+  else if (pAll > 0 && sAll >= 0) { title = 'ПОКУПАЮТ И ФЬЮЧЕРСЫ, И СПОТ'; sub = `Спрос широкий: чистые покупки и на деривативах, и на споте. Активнее всех — ${leadName}`; col = '#2FE07A'; }
+  else if (pAll <= 0 && sAll > 0) { title = 'СПОТ ВЫКУПАЕТ, ФЬЮЧЕРСЫ ПРОДАЮТ'; sub = 'Реальные покупки идут на споте, а на фьючерсах преобладают продажи'; col = '#2BB3C0'; }
+  else { title = 'ПРОДАЮТ И ФЬЮЧЕРСЫ, И СПОТ'; sub = 'Чистые продажи на обоих рынках — давление на цену сохраняется'; col = '#FF4D4F'; }
+  // price chart
+  const W = 1188, H = 230, pr = d.price, mn = Math.min(...pr), mx = Math.max(...pr), rg = mx - mn || 1;
+  const pts = pr.map((v, i) => `${(i / (pr.length - 1) * W).toFixed(1)},${(10 + (1 - (v - mn) / rg) * (H - 20)).toFixed(1)}`).join(' ');
+  const wx = i => i * W / 4;
+  const sep = [1, 2, 3].map(i => `<line x1="${wx(i)}" y1="0" x2="${wx(i)}" y2="${H}" stroke="#3A3640" stroke-dasharray="6 6"/>`).join('');
+  const ylab = [mx, (mx + mn) / 2, mn].map((v, i) => `<text x="${W - 4}" y="${[22, H / 2 + 6, H - 8][i]}" text-anchor="end" style="font-size:15px;font-weight:700;fill:#7C766C">$${grp(Math.round(v / 100) * 100)}</text>`).join('');
+  const priceSvg = `<svg width="${W}" height="${H}">${sep}<polyline points="${pts}" fill="none" stroke="#F3F1EC" stroke-width="3" stroke-linejoin="round"/>${ylab}</svg>`;
+  // bars
+  const BH = 380, mid = BH / 2, all = d.weeks.flatMap(w => [w.perp.asia, w.perp.eu, w.perp.us, w.perp.late, w.spotTotal]);
+  const m = Math.max(...all.map(Math.abs), 1), sc = v => v / m * (mid - 40);
+  const keys = ['asia', 'eu', 'us', 'late'];
+  const bars = d.weeks.map((w, i) => {
+    const x0 = wx(i) + 30, bw = 46, gap = 8;
+    const b = keys.map((kk, j) => { const v = w.perp[kk], hgt = Math.abs(sc(v)), x = x0 + j * (bw + gap), y = v >= 0 ? mid - hgt : mid;
+      return `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(2, hgt)}" rx="5" fill="${SC[kk]}" opacity="${kk === 'us' ? 1 : .85}"/>` + (kk === 'us' && Math.abs(v) > m * .15 ? `<text x="${x + bw / 2}" y="${v >= 0 ? y - 10 : y + hgt + 24}" text-anchor="middle" style="font-size:17px;font-weight:900;fill:${SC.us}">${bn(v).replace(' млн', 'M').replace(' млрд', 'B')}</text>` : ''); }).join('');
+    const sv = w.spotTotal, sh = Math.abs(sc(sv)), sx = x0 + 4 * (bw + gap) + 6;
+    const spotBar = `<rect x="${sx}" y="${sv >= 0 ? mid - sh : mid}" width="22" height="${Math.max(2, sh)}" rx="4" fill="none" stroke="#F7931A" stroke-width="3" stroke-dasharray="5 3"/>`;
+    const f = new Date(w.from), tt = new Date(w.to);
+    const fd = x => x.toLocaleDateString('ru-RU', { timeZone: 'Europe/Kyiv', day: 'numeric', month: 'short' }).replace('.', '');
+    const lbl = `${fd(f)} – ${fd(tt)}`;
+    return b + spotBar + `<text x="${wx(i) + W / 8}" y="${BH - 6}" text-anchor="middle" style="font-size:17px;font-weight:800;fill:#9A948A">${lbl}</text>`;
+  }).join('');
+  const barSvg = `<svg width="${W}" height="${BH}">${sep.replace(/y2="230"/g, `y2="${BH - 30}"`)}<line x1="0" y1="${mid}" x2="${W}" y2="${mid}" stroke="#55505A" stroke-width="1.5"/>${bars}</svg>`;
+  const legend = d.sess.map(s => `<span><i style="background:${SC[s.k]}"></i>${s.name} <em>${s.kyiv}</em></span>`).join('') + `<span><i style="background:none;border:2.5px dashed #F7931A"></i>Спот (все часы)</span>`;
+  const kpi = (lbl, v, c, note) => `<div class="fk"><span>${lbl}</span><b style="color:${c}">${bn(v)}</b><em>${note}</em></div>`;
+  const chg = (d.p1 / d.p0 - 1) * 100;
+  return doc(`<div id="card" class="fl" style="--c:${col}">
+ <div class="hdr">${brand}<div class="pill"><b>КТО ПОКУПАЕТ BITCOIN</b><span>итоги за 3 недели · ${k.day} ${MON[k.mon]}</span></div></div>
+ <h1>${title}</h1><p class="fsub">${esc(sub)}</p>
+ <div class="fks">${kpi('Фьючерсы · часы США', P.us, SC.us, 'чистые покупки маркет-ордерами')}${kpi('Фьючерсы · остальные 16 ч', pOther, '#C9C2B4', 'Азия + Европа + ночь')}${kpi('Спот · все часы', sAll, sAll >= 0 ? '#2FE07A' : '#FF4D4F', sAll >= 0 ? 'спот покупает' : 'спот продаёт')}</div>
+ <div class="fpanel"><div class="fph"><span>Цена BTC</span><span>$${grp(Math.round(d.p0))} → $${grp(Math.round(d.p1))} (${chg >= 0 ? '+' : '−'}${grp(Math.abs(chg), 1)}%)</span></div>${priceSvg}</div>
+ <div class="fpanel"><div class="fph"><span>Чистые покупки на фьючерсах по сессиям, за неделю</span><span>время киевское</span></div>${barSvg}<div class="flg">${legend}</div></div>
+ <div class="foot2"><span>Данные: Binance (BTCUSDT perp и спот) · Coinalyze · net taker volume</span><b>@Filin1Radar</b></div>
+</div>`, `
+.fl{width:1280px;padding:40px 46px 30px;background:radial-gradient(900px 500px at 85% -10%,color-mix(in srgb,var(--c) 22%,transparent),transparent 60%),#0A0A0D}
+.fl h1{font-size:52px;font-weight:900;line-height:1.02;letter-spacing:-1px;margin-top:28px;background:linear-gradient(180deg,#fff 20%,var(--c) 130%);-webkit-background-clip:text;color:transparent}
+.fsub{font-size:21px;color:#C9C2B4;font-weight:600;margin-top:12px}
+.fks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:24px}
+.fk{background:linear-gradient(180deg,#19171D,#121115);border:1.5px solid #2A2620;border-radius:20px;padding:16px 20px}.fk span{display:block;font-size:14px;letter-spacing:1.4px;color:var(--muted);font-weight:800;text-transform:uppercase}.fk b{display:block;font-size:42px;font-weight:900;margin:6px 0 2px}.fk em{font-style:normal;font-size:15px;color:var(--muted);font-weight:700}
+.fpanel{margin-top:16px;background:linear-gradient(180deg,#19171D,#121115);border:1.5px solid #2A2620;border-radius:20px;padding:14px 0 12px 0;overflow:hidden}.fpanel svg{display:block;margin:0 auto}
+.fph{display:flex;justify-content:space-between;padding:0 20px 8px;font-size:15px;letter-spacing:1.2px;color:var(--muted);font-weight:800;text-transform:uppercase}
+.flg{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;font-size:16px;font-weight:800;color:#C9C2B4;margin-top:6px}.flg i{display:inline-block;width:16px;height:16px;border-radius:4px;margin-right:7px;vertical-align:-2px}.flg em{font-style:normal;color:var(--muted)}
+.foot2{display:flex;justify-content:space-between;padding:20px 0 0;color:var(--muted);font-size:15px;font-weight:600}.foot2 b{color:var(--or)}`);
+}
+
+module.exports = { daily, etf, deriv, weekly, liq, gap, market: marketV2, marketHeat: market, fng: fngCard, flows: flowsCard };

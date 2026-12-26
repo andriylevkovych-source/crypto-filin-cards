@@ -372,8 +372,47 @@ async function fng() {
     btc: btcP ? { price: btcP.bitcoin.usd, chg: btcP.bitcoin.usd_24h_change } : null };
 }
 
+// ---------- WHO BUYS BTC: net taker flow by session, perps vs spot (Binance) ----------
+const SESS = [ // UTC hour ranges
+  { k: 'asia', name: 'Азия', from: 0, to: 8 },
+  { k: 'eu', name: 'Европа', from: 8, to: 14 },
+  { k: 'us', name: 'США', from: 14, to: 22 },
+  { k: 'late', name: 'Поздняя', from: 22, to: 24 },
+];
+const sessOf = h => SESS.find(s => h >= s.from && h < s.to).k;
+async function flows() {
+  const now = Date.now();
+  // weeks: Monday 00:00 Kyiv boundaries, current (partial) week + 3 previous
+  const kyivNow = new Date(new Date(now).toLocaleString('en-US', { timeZone: 'Europe/Kyiv' }));
+  const offset = kyivNow.getTime() - now; // ms Kyiv ahead of UTC (approx, fine for week cut)
+  const k = new Date(now + offset); const dow = (k.getUTCDay() + 6) % 7;
+  const monKyiv = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() - dow) - offset;
+  const starts = [3, 2, 1, 0].map(w => monKyiv - w * 7 * 864e5);
+  const from = starts[0];
+  // perps: Binance BTCUSDT perpetual via Coinalyze (buy volume)
+  let perp = [];
+  const fm = await czGet('/future-markets'); await sleep(1600);
+  const m = fm.find(x => x.exchange === 'A' && x.symbol_on_exchange === 'BTCUSDT' && x.is_perpetual) || fm.find(x => /^BTCUSDT_PERP\.A$/.test(x.symbol));
+  if (!m) throw new Error('flows: binance perp not found on coinalyze');
+  const h = await czGet(`/ohlcv-history?symbols=${m.symbol}&interval=1hour&from=${Math.floor(from / 1000)}&to=${Math.floor(now / 1000)}`);
+  perp = (h[0]?.history || []).map(x => ({ t: x.t * 1000, c: x.c, net: (2 * x.bv - x.v) * x.c }));
+  // spot: Binance spot klines (public mirror)
+  const sp = await getJSON(`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1h&startTime=${from}&limit=1000`);
+  const spot = sp.map(r => ({ t: r[0], c: +r[4], net: 2 * +r[10] - +r[7] }));
+  if (perp.length < 100 || spot.length < 100) throw new Error(`flows: too little data perp=${perp.length} spot=${spot.length}`);
+  const weekIdx = t => { for (let i = 3; i >= 0; i--) if (t >= starts[i]) return i; return -1; };
+  const weeks = starts.map((st, i) => ({ from: st, to: i < 3 ? starts[i + 1] - 1 : now, perp: { asia: 0, eu: 0, us: 0, late: 0 }, spot: { asia: 0, eu: 0, us: 0, late: 0 }, perpTotal: 0, spotTotal: 0 }));
+  for (const x of perp) { const w = weekIdx(x.t); if (w < 0) continue; const s = sessOf(new Date(x.t).getUTCHours()); weeks[w].perp[s] += x.net; weeks[w].perpTotal += x.net; }
+  for (const x of spot) { const w = weekIdx(x.t); if (w < 0) continue; const s = sessOf(new Date(x.t).getUTCHours()); weeks[w].spot[s] += x.net; weeks[w].spotTotal += x.net; }
+  const tot = { perp: { asia: 0, eu: 0, us: 0, late: 0 }, spot: { asia: 0, eu: 0, us: 0, late: 0 } };
+  weeks.forEach(w => SESS.forEach(s => { tot.perp[s.k] += w.perp[s.k]; tot.spot[s.k] += w.spot[s.k]; }));
+  const price = thin(spot.map(x => x.c), 200);
+  return { weeks, tot, sess: SESS.map(s => ({ k: s.k, name: s.name, kyiv: `${String((s.from + 2) % 24).padStart(2, '0')}–${String((s.to + 2) % 24).padStart(2, '0')}` })),
+    price, p0: spot[0].c, p1: spot[spot.length - 1].c, from, to: now, market: m.symbol };
+}
+
 function thin(a, n) { if (a.length <= n) return a; const s = (a.length - 1) / (n - 1); return Array.from({ length: n }, (_, i) => a[Math.round(i * s)]); }
 function fngLabel(v) { return v < 25 ? 'ЭКСТРЕМАЛЬНЫЙ СТРАХ' : v < 45 ? 'СТРАХ' : v <= 55 ? 'НЕЙТРАЛЬНО' : v <= 75 ? 'ЖАДНОСТЬ' : 'ЭКСТРЕМАЛЬНАЯ ЖАДНОСТЬ'; }
 function kyivDate(d) { return d.toLocaleDateString('en-CA', { timeZone: 'Europe/Kyiv' }); }
 
-module.exports = { sentenceCase, daily, etf, deriv, weekly, liq, gap, market, fng, fngLabel };
+module.exports = { sentenceCase, daily, etf, deriv, weekly, liq, gap, market, fng, flows, fngLabel };
