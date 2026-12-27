@@ -407,7 +407,16 @@ async function flows() {
   const tot = { perp: { asia: 0, eu: 0, us: 0, late: 0 }, spot: { asia: 0, eu: 0, us: 0, late: 0 } };
   weeks.forEach(w => SESS.forEach(s => { tot.perp[s.k] += w.perp[s.k]; tot.spot[s.k] += w.spot[s.k]; }));
   const price = thin(spot.map(x => x.c), 200);
-  return { weeks, tot, sess: SESS.map(s => ({ k: s.k, name: s.name, kyiv: `${String((s.from + 2) % 24).padStart(2, '0')}–${String((s.to + 2) % 24).padStart(2, '0')}` })),
+  const W3 = weeks.slice(1), m3 = (o, k) => Math.round(W3.reduce((a, w) => a + w[o][k], 0) / 1e6);
+  const P3 = { asia: m3('perp', 'asia'), eu: m3('perp', 'eu'), us: m3('perp', 'us'), late: m3('perp', 'late') };
+  const S3 = { asia: m3('spot', 'asia'), eu: m3('spot', 'eu'), us: m3('spot', 'us'), late: m3('spot', 'late') };
+  const pAll = P3.asia + P3.eu + P3.us + P3.late, sAll = S3.asia + S3.eu + S3.us + S3.late;
+  const lw = weeks[3];
+  const summary = { note: 'суммы в $ млн, чистые покупки (taker buy − sell) BTCUSDT на Binance за последние 3 недели; сессии по Киеву: asia 02–10, eu 10–16, us 16–00, late 00–02',
+    perp3w: P3, perp3wTotal: pAll, perpUS3w: P3.us, perpOther3w: pAll - P3.us, spot3w: S3, spot3wTotal: sAll,
+    lastWeek: { perp: Math.round(lw.perpTotal / 1e6), perpUS: Math.round(lw.perp.us / 1e6), spot: Math.round(lw.spotTotal / 1e6) },
+    btc4wStart: Math.round(spot[0].c), btcNow: Math.round(spot[spot.length - 1].c), btc4wChgPct: +((spot[spot.length - 1].c / spot[0].c - 1) * 100).toFixed(1) };
+  return { summary, weeks, tot, sess: SESS.map(s => ({ k: s.k, name: s.name, kyiv: `${String((s.from + 2) % 24).padStart(2, '0')}–${String((s.to + 2) % 24).padStart(2, '0')}` })),
     price, p0: spot[0].c, p1: spot[spot.length - 1].c, from, to: now, market: m.symbol };
 }
 
