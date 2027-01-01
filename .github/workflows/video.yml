@@ -1,0 +1,29 @@
+name: video
+on:
+  workflow_dispatch:
+    inputs:
+      post:
+        description: 'channel/postId, e.g. WatcherGuru/12345'
+        required: true
+      caption:
+        description: 'caption HTML, base64'
+        required: true
+      chat:
+        description: 'chat id'
+        required: false
+        default: '542232764'
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node src/video.js "$POST" "$CAPTION" "$CHAT"
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          POST: ${{ inputs.post }}
+          CAPTION: ${{ inputs.caption }}
+          CHAT: ${{ inputs.chat }}
